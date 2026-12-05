@@ -1,10 +1,5 @@
-# Render Blueprint: one FREE web service + one FREE Postgres database. No persistent disk.
-databases:
-  - name: recruit-db
-    plan: free
-    databaseName: recruit
-    user: recruit
-
+# Render Blueprint: one FREE web service. No persistent disk, no Render Postgres (free Render databases expire after 30 days).
+# The database is a free Neon Postgres project; paste its connection string into DATABASE_URL in the Render dashboard.
 services:
   - type: web
     name: recruit
@@ -16,11 +11,9 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 22
-      - key: DATABASE_URL            # wired automatically to recruit-db
-        fromDatabase:
-          name: recruit-db
-          property: connectionString
+      - key: DATABASE_URL            # Neon connection string (direct, non-pooler, ?sslmode=require); set in the dashboard
+        sync: false
       - key: ADMIN_EMAILS            # set in the dashboard (comma-separated)
         sync: false
-      - key: PUBLIC_APP_URL          # set in the dashboard, e.g. https://recruit.onrender.com
+      - key: PUBLIC_APP_URL          # set in the dashboard, e.g. https://recruit-xxxx.onrender.com
         sync: false
