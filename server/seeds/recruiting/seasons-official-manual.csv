@@ -1,0 +1,2 @@
+program_id,school_name,season,wins,losses,ties,conference_wins,conference_losses,conference_ties,conference,source_url,source_name,source_type,verified,last_verified_at,notes
+IVY_HARV_WSOC,Harvard,2026,9,4,3,3,2,2,,https://gocrimson.com/sports/womens-soccer/schedule/2026,"Official 2026 schedule/results page, read by hand 2026-12-06 (site blocks automated reads)",official_university,yes,2026-12-06,Record as of 2026-12-06; postseason games after that date are not included.

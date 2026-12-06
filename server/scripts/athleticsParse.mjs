@@ -77,7 +77,8 @@ const triple = (w, l, t) => ({ wins: +w, losses: +l, ties: t === undefined || t 
 /** Season summary from a schedule page. Rejects a page that does not demonstrably show the requested season. */
 export function parseSeason(html, year) {
   const text = strip(html);
-  const dates = [...html.matchAll(/"(\d{4})-(\d{2})-\d{2}T\d{2}:\d{2}:\d{2}"/g)].map((d) => [+d[1], +d[2]]);
+  // ISO game times, with or without milliseconds and a UTC offset ("2026-08-16T18:00:00" / "2026-08-16T18:00:00.000-07:00")
+  const dates = [...html.matchAll(/"(\d{4})-(\d{2})-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?"/g)].map((d) => [+d[1], +d[2]]);
   const inSeason = dates.filter(([y, mo]) => y === year && mo >= 8 && mo <= 12).length;
   const textYears = (text.match(new RegExp(`(Aug|Sep|Oct|Nov|Dec)[a-z]* \\d{1,2},? ${year}`, 'g')) || []).length;
   const selected = (html.match(/<option value="(\d{4})"[^>]*selected/) || [])[1];
