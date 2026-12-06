@@ -218,8 +218,13 @@ export const COACH_ROLE_LABEL = {
 };
 
 export const currentYear = (d = new Date()) => d.getUTCFullYear();
-/** NCAA fall seasons end in December, so a season is "completed" once its year has passed. */
-export const isCompletedSeason = (season, now = new Date()) => Number(season) < currentYear(now);
+/**
+ * NCAA fall seasons: regular seasons and conference tournaments finish in November and only the last NCAA rounds remain in
+ * December, so from December 1 the current year's season counts as completed (records carry the date they were read).
+ */
+export const isCompletedSeason = (season, now = new Date()) => Number(season) < currentYear(now) || (Number(season) === currentYear(now) && now.getUTCMonth() === 11);
+/** The season being played right now, if any (none in December, once the year's season counts as completed). */
+export const isCurrentSeason = (season, now = new Date()) => Number(season) >= currentYear(now) && !isCompletedSeason(season, now);
 
 export function winPct(w, l, t) {
   const g = (w ?? 0) + (l ?? 0) + (t ?? 0);
@@ -372,7 +377,7 @@ export const NORMALIZERS = {
     return {
       record: {
         ...base(row, `season_${shortHash(prog.id)}_${season}`),
-        program_id: prog.id, sport: prog.sport, season, is_current_season: season >= currentYear(), wins: w, losses: l, ties: t,
+        program_id: prog.id, sport: prog.sport, season, is_current_season: isCurrentSeason(season), wins: w, losses: l, ties: t,
         winning_percentage: row.winning_percentage ? Number(row.winning_percentage) || winPct(w, l, t) : winPct(w, l, t),
         conference_wins: cw, conference_losses: cl, conference_ties: ct, conference_record: confRecord,
         conference: str(row.conference, 160),

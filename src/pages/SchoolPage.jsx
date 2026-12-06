@@ -163,6 +163,7 @@ export default function SchoolPage() {
                   <div>
                     <div className="text-sm font-bold text-red-400 flex items-center gap-2">{s.season}<Trust status={s.verification_status} admin={viewer.is_admin} /></div>
                     <div className="text-3xl font-black">{s.record || '—'}</div>
+                    {s.season >= new Date().getFullYear() && s.last_verified_at && <div className="text-xs text-slate-400">As of {s.last_verified_at}</div>}
                   </div>
                   <div className="text-sm text-slate-300 space-y-1 text-right">
                     {s.conference_that_season && s.conference_that_season !== p.conference && <div className="text-slate-400">Then in the {s.conference_that_season}</div>}

@@ -111,13 +111,14 @@ describe('import pipeline', () => {
     expect(svc.rows('ProgramConferenceHistory').filter((h) => h.program_id === ap.id)).toHaveLength(2);
   });
 
-  it('keeps 2023-2025 intact when 2026 is imported; current season is flagged', () => {
+  it('keeps past seasons intact when a season still being played is imported; current season is flagged', () => {
+    const next = new Date().getUTCFullYear() + 1; // a season that is certainly not completed yet, whatever today's date
     svc.commitImport('seasons', 'school_name,season,wins,losses,ties,verified,source_url\nChestnut Hill College,2025,14,4,2,yes,https://x.edu');
-    svc.commitImport('seasons', 'school_name,season,wins,losses,ties\nChestnut Hill College,2026,2,0,0');
+    svc.commitImport('seasons', `school_name,season,wins,losses,ties\nChestnut Hill College,${next},2,0,0`);
     const d = svc.detail('chestnut-hill-college');
     expect(d.seasons.find((s) => s.season === 2025).record).toBe('14-4-2');
-    expect(d.current_season.season).toBe(2026);
-    expect(d.recent_season_years).not.toContain(2026);
+    expect(d.current_season.season).toBe(next);
+    expect(d.recent_season_years).not.toContain(next);
   });
 
   it('stores each ranking as its own record, including week-style types', () => {

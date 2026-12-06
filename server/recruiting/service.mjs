@@ -11,7 +11,7 @@ import crypto from 'node:crypto';
 import {
   KINDS, PRIVATE_ENTITIES, SPORTS, DIVISIONS, DEFAULT_SPORT, PIPELINE_KEYS, PROFILE_PRIVACY, CONTACT_METHODS, COACH_ROLE_ORDER, COACH_ROLE_LABEL, STATE_LIST, REGIONS,
   NORMALIZERS, planImport, parseCsvWithHeader, applyAliases, checkColumns, resolveSport, slugify, shortHash, str, text, safeUrl, toBool, toInt, toList, toDate, stateAbbr, regionForState,
-  stateDistanceMiles, programIdFor, roundRank, currentYear, isCompletedSeason, normVerification, winPct, SOURCE_TYPES, CAMP_TYPES,
+  stateDistanceMiles, programIdFor, roundRank, currentYear, isCompletedSeason, isCurrentSeason, normVerification, winPct, SOURCE_TYPES, CAMP_TYPES,
 } from './core.mjs';
 import { createOutreach } from './outreach.mjs';
 
@@ -382,7 +382,7 @@ export function createRecruitingService({ loadEntity, persistEntity, now = () =>
       return h ? h.conference : '';
     };
     const seasons = (idx.seasons.get(p.id) || []).filter(hide).sort((a, b) => b.season - a.season)
-      .map((s) => ({ ...s, record: fmtRecord(s), completed: isCompletedSeason(s.season), is_current_season: s.season >= currentYear(), conference_that_season: s.conference || confIn(s.season) || (s.season >= currentYear() ? p.conference : '') }));
+      .map((s) => ({ ...s, record: fmtRecord(s), completed: isCompletedSeason(s.season), is_current_season: isCurrentSeason(s.season), conference_that_season: s.conference || confIn(s.season) || (s.season >= currentYear() ? p.conference : '') }));
     const recentCompleted = seasons.filter((s) => s.completed).slice(0, 3).map((s) => s.season);
     const year = currentYear();
     const camps = (idx.camps.get(p.id) || []).filter(hide).sort((a, b) => a.camp_date.localeCompare(b.camp_date)).map((c) => ({ ...c, upcoming: (c.end_date || c.camp_date) >= today() }));
