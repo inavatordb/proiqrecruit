@@ -76,6 +76,8 @@ export function mountRecruiting(app, deps) {
     return d;
   }));
   router.get('/camps', wrap((req) => svc.listCamps(req.query)));
+  router.get('/showcases', wrap(() => svc.listShowcases()));
+  router.get('/showcases/:id', wrap((req) => { const d = svc.showcaseDetail(req.params.id, req.user || null); if (!d) throw httpErr(404, 'Showcase not found.'); return d; }));
   router.get('/camps/:id', wrap((req) => { const c = svc.campDetail(req.params.id); if (!c) throw httpErr(404, 'Camp not found.'); return c; }));
   router.get('/share/player/:slug', wrap((req) => { const p = svc.sharedProfile(req.params.slug, req.query.t); if (!p) throw httpErr(404, 'This profile is private or does not exist.'); return p; }));
   router.get('/share/list/:token', wrap((req) => { const p = svc.sharedList(req.params.token); if (!p) throw httpErr(404, 'This list is not shared.'); return p; }));

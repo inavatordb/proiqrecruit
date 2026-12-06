@@ -16,7 +16,8 @@ export const KNOWN_PLACEHOLDERS = [
 /** Placeholders only the athlete can truthfully fill. */
 export const PERSONAL_PLACEHOLDERS = [
   'Why I Am Interested in Your Program', 'Recent Development or Performance', 'Upcoming Tournament Dates and Location',
-  'Tournament Name', 'Schedule Link', 'Specific Observation About the Team', 'Thank You Detail',
+  'Tournament Name', 'Schedule Link', 'Specific Observation About the Team', 'Thank You Detail', 'Game Times, Fields and Jersey Number',
+  'Jersey Number', 'How the Event Went',
 ];
 
 export const DEFAULT_TEMPLATES = [
@@ -121,6 +122,46 @@ Please let me know if there is anything I can send you.
 Thank you again,
 [Player Name]
 [Graduation Year] [Position] | [Club or High School Team]
+[Player Contact Information]`,
+  },
+  {
+    key: 'showcase-attending', name: 'Showcase: Coach Is Scouting My Event', description: 'Before or during a showcase a coach is attending: when and where to watch you.',
+    subject: '[Player Name] ([Graduation Year] [Position]) – playing at [Tournament Name]',
+    body: `Dear Coach [Coach Last Name],
+
+I understand you will be at [Tournament Name] ([Upcoming Tournament Dates and Location]), and I would love for you to see me play. I am a [Graduation Year] [Position] with [Club or High School Team], and I am very interested in [College Name].
+
+My games: [Game Times, Fields and Jersey Number]
+
+[Why I Am Interested in Your Program]
+
+My highlights are here if you would like to see my game first:
+[Highlight Video Link]
+
+Thank you, and I hope to see you there.
+
+Sincerely,
+[Player Name]
+[Player Contact Information]`,
+  },
+  {
+    key: 'showcase-follow-up', name: 'Showcase: Follow-Up After the Event', description: 'After a showcase a coach attended: a short follow-up while it is fresh.',
+    subject: 'Following up from [Tournament Name] – [Player Name], [Graduation Year] [Position]',
+    body: `Dear Coach [Coach Last Name],
+
+Thank you for coming out to [Tournament Name]. I played for [Club or High School Team] as a [Graduation Year] [Position], wearing #[Jersey Number].
+
+[How the Event Went]
+
+[Why I Am Interested in Your Program]
+
+My highlights are here:
+[Highlight Video Link]
+
+I would appreciate any feedback, and I would be glad to send my schedule for upcoming events.
+
+Thank you,
+[Player Name]
 [Player Contact Information]`,
   },
 ];

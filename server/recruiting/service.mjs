@@ -216,6 +216,17 @@ export function createRecruitingService({ loadEntity, persistEntity, now = () =>
       for (const item of plan.items) {
         if (!item.record) continue;
         const prev = getRow(KINDS[kind].entity, item.id);
+        // A verified seed coach nobody has edited (origin still 'seed') may only gain values it is missing, e.g. an email
+        // printed on the official page later. Nothing it already holds is changed.
+        if (kind === 'coaches' && prev && (item.action === 'review' || item.action === 'update') && prev.origin === 'seed' && prev.verification_status === 'verified' && item.record.verification_status === 'verified') {
+          const fill = {};
+          for (const [k, v] of Object.entries(item.record)) {
+            const empty = (x) => x === '' || x == null || (Array.isArray(x) && !x.length);
+            if (empty(prev[k]) && !empty(v)) fill[k] = v;
+          }
+          if (Object.keys(fill).length) { putRow(KINDS[kind].entity, { ...prev, ...fill, updated_date: now() }, { quiet: false }); n++; }
+          continue;
+        }
         if (prev && !(item.action === 'update' && prev.origin === 'seed' && prev.verification_status !== 'verified')) continue;
         const rec = finalize(KINDS[kind].entity, item.record, prev, 'seed');
         putRow(KINDS[kind].entity, rec, { quiet: false });
@@ -402,6 +413,64 @@ export function createRecruitingService({ loadEntity, persistEntity, now = () =>
       id_appearances: { upcoming: ids.filter((e) => e.upcoming).reverse(), recent: ids.filter((e) => !e.upcoming) },
       sources: admin ? sources.sort((a, b) => (b.updated_date || '').localeCompare(a.updated_date || '')) : publicSources,
     };
+  }
+
+  /* ----------------------------- showcases (public) ----------------------------- */
+  // A showcase is every ID-camp/recruiting appearance row sharing an event name and start date. Adding a future showcase is
+  // just another idcamps CSV (one row per coach attending), so nothing here is specific to one event.
+  const showcaseId = (e) => `${slugify(e.event_name)}-${e.event_date}`;
+  function showcaseGroups() {
+    const groups = new Map();
+    for (const e of rows('IDCampAppearance')) {
+      if (e.verification_status === 'archived') continue;
+      const id = showcaseId(e);
+      if (!groups.has(id)) groups.set(id, []);
+      groups.get(id).push(e);
+    }
+    return groups;
+  }
+  function showcaseHead(id, list) {
+    const pick = (k) => list.find((e) => e[k])?.[k] || '';
+    const start = list[0].event_date; const end = list.reduce((m, e) => (e.end_date > m ? e.end_date : m), '') || start;
+    return {
+      id, event_name: list[0].event_name, event_organization: pick('event_organization'), event_type: pick('event_type'), location: pick('location'),
+      start_date: start, end_date: end, event_url: pick('registration_url'), upcoming: end >= today(), live: start <= today() && today() <= end,
+      school_count: new Set(list.map((e) => e.program_id)).size, coach_count: list.length,
+    };
+  }
+  function listShowcases() {
+    const out = [...showcaseGroups()].map(([id, list]) => showcaseHead(id, list));
+    return { showcases: out.sort((a, b) => (a.upcoming === b.upcoming ? (a.upcoming ? a.start_date.localeCompare(b.start_date) : b.start_date.localeCompare(a.start_date)) : a.upcoming ? -1 : 1)) };
+  }
+  function showcaseDetail(id, user = null) {
+    const list = showcaseGroups().get(String(id));
+    if (!list) return null;
+    const idx = index();
+    const profile = user ? profileFor(user, { create: false }) : null;
+    const drafts = profile ? rows('RecruitOutreachDraft').filter((d) => d.profile_id === profile.id) : [];
+    const targets = profile ? new Set(rows('RecruitTarget').filter((t) => t.profile_id === profile.id).map((t) => t.program_id)) : new Set();
+    const head = showcaseHead(id, list);
+    const attendees = list.map((e) => {
+      const p = idx.byId.get(e.program_id);
+      const c = e.coach_id ? getRow('ProgramCoach', e.coach_id) : null;
+      const coach = c && c.verification_status !== 'archived' ? {
+        id: c.id, first_name: c.first_name, last_name: c.last_name, title: c.title || '', role: c.role,
+        email: c.verification_status === 'verified' ? c.email || '' : '', email_verified: !!c.email && c.verification_status === 'verified',
+      } : null;
+      // What this athlete has already done for this coach (or this school, when the listing names no coach we hold).
+      const mine = drafts.filter((d) => d.program_id === e.program_id && (!coach || d.coach_id === coach.id) && d.status !== 'prepared')
+        .sort((a, b) => b.updated_date.localeCompare(a.updated_date))[0];
+      return {
+        id: e.id, advertised_school: e.advertised_school, advertised_coach: e.advertised_coach, notes: e.notes, source_name: e.source_name,
+        verification_status: e.verification_status,
+        program: p ? { id: p.id, slug: p.slug, school_name: p.school_name, division: p.division, conference: p.conference, state: p.state, logo_url: p.logo_url || '' } : null,
+        coach, on_my_list: !!p && targets.has(p.id),
+        my_outreach: mine ? { status: mine.status, at: mine.updated_date } : null,
+      };
+    }).filter((a) => a.program)
+      .sort((a, b) => Number(b.on_my_list) - Number(a.on_my_list) || a.program.school_name.localeCompare(b.program.school_name) || (a.coach?.last_name || '').localeCompare(b.coach?.last_name || ''));
+    const sources = [...new Map(list.filter((e) => e.source_name || e.source_url).map((e) => [`${e.source_name}|${e.source_url}`, { source_name: e.source_name, source_url: e.source_url, source_type: e.source_type, last_verified_at: e.last_verified_at }])).values()];
+    return { showcase: head, attendees, sources, signed_in: !!user };
   }
 
   /* ------------------------------- camps (public) ------------------------------- */
@@ -836,7 +905,7 @@ export function createRecruitingService({ loadEntity, persistEntity, now = () =>
   });
 
   return {
-    rows, getRow, search, detail, summarize, meta, compare, listCamps, campDetail,
+    rows, getRow, search, detail, summarize, meta, compare, listCamps, campDetail, listShowcases, showcaseDetail,
     /** Drop cached indexes after the store was reloaded from the database. */
     refresh() { catalogVersion++; },
     previewImport: previewImportSlim, commitImport, bootstrap, stats,

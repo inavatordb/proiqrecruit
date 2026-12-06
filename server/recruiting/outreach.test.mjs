@@ -19,7 +19,7 @@ describe('recruiting outreach', () => {
   it('ships five untouchable defaults; copies and custom templates are private to the athlete', () => {
     const svc = makeSvc();
     const before = JSON.stringify(DEFAULT_TEMPLATES);
-    expect(svc.lettersFor(A).defaults).toHaveLength(5);
+    expect(svc.lettersFor(A).defaults).toHaveLength(7);
     const mine = svc.createTemplate(A, { based_on_default: 'initial-introduction', body: 'Hello Coach [Coach Last Name], my own words.' });
     expect(mine.based_on_default).toBe('initial-introduction');
     svc.updateTemplate(A, mine.id, { body: 'Changed again.' });

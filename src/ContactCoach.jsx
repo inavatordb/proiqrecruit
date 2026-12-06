@@ -14,7 +14,7 @@ const writeDraft = (programId, v) => { try { if (v) localStorage.setItem(draftKe
 const roleRank = (c) => (c.role === 'head' ? 0 : c.role === 'associate_head' ? 1 : /recruit/i.test(c.title || '') || c.role === 'recruiting_coordinator' ? 2 : 3);
 
 /** The Contact Coach flow. Prepares an email for the athlete's own email app: nothing is ever sent from here. */
-export default function ContactCoach({ program, onClose }) {
+export default function ContactCoach({ program, onClose, startCoachId = '', startTemplate = '', extraFields = null }) {
   const { data, isLoading, error } = useQuery({ queryKey: ['rc', 'outreach', program.id], queryFn: () => rc.get(`/me/outreach/${program.id}`) });
   const coaches = useMemo(() => [...(data?.coaches || [])].sort((a, b) => roleRank(a) - roleRank(b) || (b.email_verified ? 1 : 0) - (a.email_verified ? 1 : 0)), [data]);
   const [coachId, setCoachId] = useState('');
@@ -41,7 +41,7 @@ export default function ContactCoach({ program, onClose }) {
   const tpl = templates.get(ref) || null;
 
   const fieldsFor = (c, hls) => ({
-    ...(data?.fields || {}), 'Coach First Name': c?.first_name || '', 'Coach Last Name': c?.last_name || '', 'Highlight Video Link': highlightBlock(hls),
+    ...(data?.fields || {}), ...(extraFields || {}), 'Coach First Name': c?.first_name || '', 'Coach Last Name': c?.last_name || '', 'Highlight Video Link': highlightBlock(hls),
   });
   const build = (t, c, hls) => {
     const f = fieldsFor(c, hls);
@@ -55,10 +55,13 @@ export default function ContactCoach({ program, onClose }) {
     ready.current = true;
     const first = coaches[0] || null;
     const feat = data.highlights.filter((h) => h.featured).map((h) => h.id);
-    const saved = readDraft(program.id);
-    const firstRef = `default:${data.defaults[0].key}`;
+    // Opened for a specific coach and template (e.g. from a showcase): an unsent draft only comes back if it was for that same pair.
+    const want = startTemplate && templates.has(`default:${startTemplate}`) ? `default:${startTemplate}` : '';
+    const kept = readDraft(program.id);
+    const saved = kept && (!startCoachId || (kept.coachId === startCoachId && (!want || kept.ref === want))) ? kept : null;
+    const firstRef = want || `default:${data.defaults[0].key}`;
     const startRef = saved && templates.has(saved.ref) ? saved.ref : firstRef;
-    const startCoach = saved && coaches.some((c) => c.id === saved.coachId) ? saved.coachId : first?.id || '';
+    const startCoach = saved && coaches.some((c) => c.id === saved.coachId) ? saved.coachId : coaches.some((c) => c.id === startCoachId) ? startCoachId : first?.id || '';
     const c = coaches.find((x) => x.id === startCoach) || null;
     const ids = saved ? (saved.hlIds || []).filter((id) => data.highlights.some((h) => h.id === id)) : feat;
     const hls = data.highlights.filter((h) => ids.includes(h.id));

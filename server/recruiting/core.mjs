@@ -469,10 +469,15 @@ export const NORMALIZERS = {
       const hit = ctx.resolveCoach(prog.id, coachId);
       if (hit) coachId = hit.id; else { warnings.push(`coach_id "${coachId}" matches no coach on this program; kept as advertised text only`); coachId = ''; }
     }
+    const advertisedCoach = str(row.advertised_coach, 160);
+    const end = toDate(row.end_date);
+    // One row per coach at an event (a school can send several). Rows without a coach keep the original per-school id.
+    const who = coachId ? coachId.slice(-24) : advertisedCoach ? slugify(advertisedCoach).slice(0, 24) : '';
     return {
       record: {
-        ...base(row, `idc_${shortHash(prog.id)}_${date}_${slugify(name).slice(0, 40)}`),
+        ...base(row, `idc_${shortHash(prog.id)}_${date}_${slugify(name).slice(0, 40)}${who ? `_${who}` : ''}`),
         program_id: prog.id, sport: prog.sport, coach_id: coachId, event_name: name,
+        end_date: end && end >= date ? end : '',
         event_organization: str(row.event_organization || row.organization || row.organizer, 160), event_date: date, year: Number(date.slice(0, 4)),
         location: str(row.location, 200), event_type: str(row.event_type, 80), registration_url: safeUrl(row.registration_url),
         advertised_school: str(row.advertised_school, 160), advertised_coach: str(row.advertised_coach, 160),
@@ -531,7 +536,7 @@ const EXTRA_COLUMNS = ['verification_status', 'source_name', 'school_name', 'off
   'active', 'academic_info', 'academic_programs', 'gpa_expectation', 'enrollment', 'acceptance_rate', 'public_private', 'school_type', 'logo_url', 'admissions_url',
   'schedule_url', 'roster_url', 'bio_url', 'years_at_program', 'previous_schools', 'conference', 'conference_record', 'conference_champion', 'regular_season_finish',
   'postseason_result', 'week', 'description', 'gender', 'contact_email', 'contact_phone', 'ncaa_tournament_appearance', 'ncaa_tournament_round', 'camp_date',
-  'official_camp_url', 'graduation_years', 'event_organization', 'advertised_school', 'advertised_coach', 'rank', 'name', 'date'];
+  'official_camp_url', 'graduation_years', 'event_organization', 'advertised_school', 'advertised_coach', 'end_date', 'rank', 'name', 'date'];
 
 export function checkColumns(kind, header) {
   const have = new Set(header);
@@ -559,7 +564,7 @@ const DATE_COLUMNS = {
   seasons: { optional: ['last_verified_at'] },
   rankings: { optional: ['ranking_date', 'last_verified_at'] },
   camps: { required: ['camp_date'], optional: ['end_date', 'registration_deadline', 'last_verified_at'] },
-  idcamps: { required: ['event_date'], optional: ['last_verified_at'] },
+  idcamps: { required: ['event_date'], optional: ['end_date', 'last_verified_at'] },
   conference_history: { optional: ['last_verified_at'] },
 };
 function checkDates(kind, row) {

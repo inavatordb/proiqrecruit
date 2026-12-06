@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useEffect } from 'react';
 import { NavLink, Link, Route, Routes, useLocation } from 'react-router-dom';
-import { Home, Search, Bookmark, CalendarDays, UserRound, ShieldCheck } from 'lucide-react';
+import { Home, Search, Bookmark, CalendarDays, UserRound, ShieldCheck, Binoculars } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import { C, Loading } from './ui';
 import HomePage from './pages/HomePage';
@@ -14,6 +14,8 @@ const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const ComparePage = lazy(() => import('./pages/ComparePage'));
 const MaterialsPage = lazy(() => import('./pages/OutreachPages').then((m) => ({ default: m.MaterialsPage })));
 const LettersPage = lazy(() => import('./pages/OutreachPages').then((m) => ({ default: m.LettersPage })));
+const ShowcasesPage = lazy(() => import('./pages/ShowcasesPage'));
+const ShowcasePage = lazy(() => import('./pages/ShowcasesPage').then((m) => ({ default: m.ShowcasePage })));
 const SharedPages = lazy(() => import('./pages/SharedPages'));
 const AdminPage = lazy(() => import('./admin/AdminPage'));
 
@@ -22,6 +24,7 @@ const NAV = [
   { to: '/schools', label: 'Schools', icon: Search },
   { to: '/my-list', label: 'My List', icon: Bookmark },
   { to: '/camps', label: 'Camps', icon: CalendarDays },
+  { to: '/showcases', label: 'Showcases', icon: Binoculars },
   { to: '/profile', label: 'Profile', icon: UserRound },
 ];
 
@@ -68,7 +71,7 @@ function Shell({ children }) {
       </header>
       <main className="max-w-6xl mx-auto px-4 pt-5 pb-28 md:pb-12">{children}</main>
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-black bg-gradient-to-b from-[#24262c] to-[#0b0c0e] shadow-[0_-4px_16px_rgba(0,0,0,.6)] pb-[env(safe-area-inset-bottom)]">
-        <div className="grid grid-cols-5">
+        <div className="grid grid-cols-6">
           {NAV.map(({ to, label, icon: Icon, end }) => (
             <NavLink key={to} to={to} end={end} className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-black italic ${isActive ? 'text-white border-t-2 border-red-600 -mt-px' : 'text-slate-400'}`}>
               {({ isActive }) => (<><Icon className={`w-5 h-5 ${isActive ? 'text-red-500' : ''}`} />{label}</>)}
@@ -97,6 +100,8 @@ export default function App() {
           <Route path="/schools/:slug" element={<SchoolPage />} />
           <Route path="/camps" element={<CampsPage />} />
           <Route path="/camps/:id" element={<CampPage />} />
+          <Route path="/showcases" element={<ShowcasesPage />} />
+          <Route path="/showcases/:id" element={<ShowcasePage />} />
           <Route path="/player/:slug" element={<SharedPages kind="player" />} />
           <Route path="/list/:token" element={<SharedPages kind="list" />} />
           <Route path="*" element={<HomePage />} />
