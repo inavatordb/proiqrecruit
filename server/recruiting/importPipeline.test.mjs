@@ -113,17 +113,17 @@ describe('import pipeline', () => {
 
   it('keeps past seasons intact when a season still being played is imported; current season is flagged', () => {
     const next = new Date().getUTCFullYear() + 1; // a season that is certainly not completed yet, whatever today's date
-    svc.commitImport('seasons', 'school_name,season,wins,losses,ties,verified,source_url\nChestnut Hill College,2025,14,4,2,yes,https://x.edu');
-    svc.commitImport('seasons', `school_name,season,wins,losses,ties\nChestnut Hill College,${next},2,0,0`);
-    const d = svc.detail('chestnut-hill-college');
+    svc.commitImport('seasons', 'school_name,season,wins,losses,ties,verified,source_url\nUniversity of Puerto Rico at Bayamón,2025,14,4,2,yes,https://x.edu');
+    svc.commitImport('seasons', `school_name,season,wins,losses,ties\nUniversity of Puerto Rico at Bayamón,${next},2,0,0`);
+    const d = svc.detail('university-of-puerto-rico-at-bayamon');
     expect(d.seasons.find((s) => s.season === 2025).record).toBe('14-4-2');
     expect(d.current_season.season).toBe(next);
     expect(d.recent_season_years).not.toContain(next);
   });
 
   it('stores each ranking as its own record, including week-style types', () => {
-    svc.commitImport('rankings', 'school_name,season,ranking_organization,ranking_type,ranking,ranking_date,source_url\nChestnut Hill College,2025,United Soccer Coaches,Preseason,5,2025-08-15,https://x.edu\nChestnut Hill College,2025,United Soccer Coaches,Week 4,3,2025-09-23,https://x.edu\nChestnut Hill College,2025,United Soccer Coaches,Week 8,2,2025-10-21,https://x.edu\nChestnut Hill College,2025,United Soccer Coaches,Final,4,2025-12-10,https://x.edu');
-    const org = svc.detail('chestnut-hill-college').rankings[0].organizations[0];
+    svc.commitImport('rankings', 'school_name,season,ranking_organization,ranking_type,ranking,ranking_date,source_url\nUniversity of Puerto Rico at Bayamón,2025,United Soccer Coaches,Preseason,5,2025-08-15,https://x.edu\nUniversity of Puerto Rico at Bayamón,2025,United Soccer Coaches,Week 4,3,2025-09-23,https://x.edu\nUniversity of Puerto Rico at Bayamón,2025,United Soccer Coaches,Week 8,2,2025-10-21,https://x.edu\nUniversity of Puerto Rico at Bayamón,2025,United Soccer Coaches,Final,4,2025-12-10,https://x.edu');
+    const org = svc.detail('university-of-puerto-rico-at-bayamon').rankings[0].organizations[0];
     expect(svc.rows('ProgramRanking').filter((r) => r.season === 2025 && r.ranking_date).length).toBeGreaterThanOrEqual(3);
     expect(org).toMatchObject({ highest: 2, final: 4, preseason: 5, weeks: 2 });
   });
