@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { X, Mail, Copy, Save, RotateCcw, Trash2, AlertTriangle, ShieldCheck, Film, FileText, ExternalLink as Ext } from 'lucide-react';
 import { rc, useRcMutation } from './api';
 import { Btn, Chip, Field, Input, Select, Spinner, SchoolAvatar, C } from './ui';
-import { fillPlaceholders, unresolved, highlightBlock, toReusable, buildMailto, emailAsText, copyText } from './lib/letters';
+import { fillPlaceholders, unresolved, highlightBlock, toReusable, buildMailto, buildWebmail, WEBMAIL, emailAsText, copyText } from './lib/letters';
 
 const draftKey = (programId) => `rc_draft_${programId}`;
 const readDraft = (programId) => { try { return JSON.parse(localStorage.getItem(draftKey(programId)) || 'null'); } catch { return null; } };
@@ -83,6 +83,10 @@ export default function ContactCoach({ program, onClose }) {
   const pending = unresolved(subject, body);
   const mail = buildMailto(coach?.email_verified ? coach.email : '', subject, body);
   const canOpen = !!coach?.email_verified && !mail.tooLong && !!body.trim();
+  const [provider, setProvider] = useState(() => { try { return localStorage.getItem('rc_mail_provider') || 'gmail'; } catch { return 'gmail'; } });
+  const pickProvider = (k) => { setProvider(k); try { localStorage.setItem('rc_mail_provider', k); } catch { /* not remembered */ } };
+  const web = buildWebmail(provider, coach?.email_verified ? coach.email : '', subject, body);
+  const canWeb = !!coach?.email_verified && !web.tooLong && !!body.trim();
   const reusable = (s) => toReusable(s, { schoolName: program.school_name, coachFirst: coach?.first_name, coachLast: coach?.last_name, highlightText: block });
 
   const pickTemplate = (next) => {
@@ -115,6 +119,16 @@ export default function ContactCoach({ program, onClose }) {
     record.mutate({ status: 'email_app_opened' });
     setNote('Your email app should be opening with this message. Nothing has been sent: review it there and press Send yourself.');
     window.location.href = mail.url;
+  };
+  const openWebmail = () => {
+    if (!canWeb || !confirmPending()) return;
+    // Open the tab synchronously (inside the click) so pop-up blockers allow it.
+    // ('noopener' in the features would make window.open return null, hiding a blocked pop-up; detach the opener by hand instead.)
+    const w = window.open(web.url, '_blank');
+    if (w) w.opener = null;
+    if (!w) { toast.error(`Your browser blocked the new tab. Allow pop-ups for this site, or use Copy Email.`); return; }
+    record.mutate({ status: 'email_app_opened' });
+    setNote(`${web.label} is opening in a new tab with this message filled in. Nothing has been sent: check it there and press Send yourself. If you see a sign-in page, sign in to ${web.label} and click the button again.`);
   };
   const copyEmail = async () => {
     if (!confirmPending()) return;
@@ -217,13 +231,22 @@ export default function ContactCoach({ program, onClose }) {
                   <ul className="list-disc ml-5 mt-1">{pending.map((p) => <li key={p}>{p}</li>)}</ul>
                 </div>
               )}
-              {mail.tooLong && <div className="text-sm text-amber-100">This message is too long for most email apps to open from a link. Use Copy Email instead.</div>}
+              {web.tooLong && <div className="text-sm text-amber-100">This message is too long to open in {web.label} from a link. Use Copy Email instead.</div>}
               <div className="text-xs text-slate-500">Your edits here apply to this email only. {dirty ? 'Unsaved changes are kept on this device.' : ''}</div>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              <Btn onClick={openApp} disabled={!canOpen || record.isPending} className="!bg-gradient-to-b !from-[#8a0f0f] !to-[#660000]"><Mail className="w-4 h-4" />Open Email App</Btn>
-              <Btn variant="secondary" onClick={copyEmail}><Copy className="w-4 h-4" />Copy Email</Btn>
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Btn onClick={openWebmail} disabled={!canWeb || record.isPending} className="!bg-gradient-to-b !from-[#8a0f0f] !to-[#660000]"><Mail className="w-4 h-4" />Open in {web.label}</Btn>
+                <Btn variant="secondary" onClick={copyEmail}><Copy className="w-4 h-4" />Copy Email</Btn>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
+                <label htmlFor="rc_provider">I use</label>
+                <select id="rc_provider" value={provider} onChange={(e) => pickProvider(e.target.value)} className="bg-black/50 text-white border border-white/15 rounded-md px-2 py-1 text-xs">
+                  {WEBMAIL.map((w) => <option key={w.key} value={w.key}>{w.label}</option>)}
+                </select>
+                <button type="button" onClick={openApp} disabled={!canOpen || record.isPending} className="text-slate-300 underline disabled:opacity-40 disabled:no-underline">or open the email app on this device</button>
+              </div>
             </div>
             {note && <div className="text-sm text-[#BFA87C] rounded-lg border border-[#BFA87C]/30 px-3 py-2" role="status">{note}</div>}
 

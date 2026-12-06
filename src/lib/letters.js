@@ -44,6 +44,25 @@ export function buildMailto(to, subject, body) {
   return { url, tooLong: url.length > MAILTO_LIMIT };
 }
 
+/**
+ * Webmail compose pages that open already filled in, in the athlete's own signed-in account. Unlike `mailto:`, these do not depend
+ * on the computer having an email app (on many PCs `mailto:` just opens a blank browser window). Nothing is sent: the athlete
+ * presses Send there.
+ */
+export const WEBMAIL = [
+  { key: 'gmail', label: 'Gmail', compose: (to, su, body) => `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(su)}&body=${encodeURIComponent(body)}` },
+  { key: 'outlook', label: 'Outlook.com', compose: (to, su, body) => `https://outlook.live.com/mail/0/deeplink/compose?to=${encodeURIComponent(to)}&subject=${encodeURIComponent(su)}&body=${encodeURIComponent(body)}` },
+  { key: 'office', label: 'Outlook (school/work)', compose: (to, su, body) => `https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(to)}&subject=${encodeURIComponent(su)}&body=${encodeURIComponent(body)}` },
+  { key: 'yahoo', label: 'Yahoo Mail', compose: (to, su, body) => `https://compose.mail.yahoo.com/?to=${encodeURIComponent(to)}&subject=${encodeURIComponent(su)}&body=${encodeURIComponent(body)}` },
+];
+/** Web addresses this long still open reliably in current browsers and these webmail services. */
+export const WEBMAIL_LIMIT = 7500;
+export function buildWebmail(key, to, subject, body) {
+  const p = WEBMAIL.find((w) => w.key === key) || WEBMAIL[0];
+  const url = p.compose(to || '', subject || '', String(body || ''));
+  return { ...p, url, tooLong: url.length > WEBMAIL_LIMIT };
+}
+
 export const emailAsText = (to, subject, body) => `${to ? `To: ${to}\n` : ''}Subject: ${subject}\n\n${body}`;
 
 export async function copyText(text) {

@@ -21,3 +21,14 @@ describe('Contact Coach helpers', () => {
     expect(out).toBe('Coach [Coach Last Name] at [College Name], watch [Highlight Video Link]');
   });
 });
+
+describe('webmail compose links', () => {
+  it('builds a filled-in Gmail compose link with line breaks and symbols encoded', async () => {
+    const { buildWebmail } = await import('../../src/lib/letters.js');
+    const w = buildWebmail('gmail', 'coach@duke.edu', 'Class of 2028 & ID camp', 'Hi Coach,\nLine two?');
+    expect(w.url).toBe('https://mail.google.com/mail/?view=cm&fs=1&to=coach%40duke.edu&su=Class%20of%202028%20%26%20ID%20camp&body=Hi%20Coach%2C%0ALine%20two%3F');
+    expect(w.tooLong).toBe(false);
+    expect(buildWebmail('nope', '', '', '').key).toBe('gmail');
+    expect(buildWebmail('outlook', 'a@b.edu', 's', 'x'.repeat(8000)).tooLong).toBe(true);
+  });
+});

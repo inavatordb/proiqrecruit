@@ -73,7 +73,7 @@ export default function SchoolPage() {
           <SaveButton program={p} target={target} size="md" />
           <ShareButton url={`/schools/${p.slug}`} title={`${p.school_name} Women's Soccer`} />
           <Link to={`/compare?ids=${p.id}`}><Btn variant="secondary" size="sm"><Scale className="w-4 h-4" />Compare</Btn></Link>
-          {head?.email && <a href={`mailto:${head.email}`}><Btn variant="outline" size="sm">Email coach</Btn></a>}
+          {head?.email && <Btn variant="outline" size="sm" onClick={contactCoach}>Email coach</Btn>}
           {viewer.is_admin && <Link to={`/admin/programs?edit=${p.id}`}><Btn variant="ghost" size="sm"><Pencil className="w-4 h-4" />Edit</Btn></Link>}
         </div>
         <div className="flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-1">
@@ -123,7 +123,7 @@ export default function SchoolPage() {
         {p.description && <p className="text-slate-300 leading-relaxed">{p.description}</p>}
       </Section>
 
-      <Section title="Coaching staff" id="staff" action={head?.email && <a href={`mailto:${head.email}`}><Btn size="sm"><Users className="w-4 h-4" />Email head coach</Btn></a>}>
+      <Section title="Coaching staff" id="staff" action={head?.email && <Btn size="sm" onClick={contactCoach}><Users className="w-4 h-4" />Email head coach</Btn>}>
         {staffGroups.length ? staffGroups.map(([title, list]) => (
           <div key={title} className="space-y-2">
             <div className="text-xs font-bold uppercase tracking-wider text-slate-400">{title}</div>
