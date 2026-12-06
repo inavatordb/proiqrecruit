@@ -16,6 +16,8 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const CACHE = path.join(root, 'data', 'import', 'crawl', 'cache');
 const SEEDS = path.join(root, 'server', 'seeds', 'recruiting');
 const today = new Date().toISOString().slice(0, 10);
+/** The day a page was actually read (not the day this script ran). */
+const dayOf = (iso, c) => String(iso || c.fetched_at || today).slice(0, 10);
 const di = process.argv.indexOf('--division'); const DIVISION = di >= 0 ? process.argv[di + 1] : 'D1';
 const SUFFIX = DIVISION === 'D1' ? '' : '-' + DIVISION.toLowerCase();
 const PROBE = !process.argv.includes('--no-probe');
@@ -63,17 +65,22 @@ for (const c of caches.sort((a, b) => (a.conference || '').localeCompare(b.confe
       const { first, last } = splitName(r.name);
       if (!first || !last) continue;
       const email = institutional(r.email || '') ? r.email : '';
-      coaches.push([c.program_id, c.school_name, first, last, r.title, email, r.phone || '', '', c.coaches.url, `Official athletics staff page, read ${today}`, 'official_university', 'yes', today, '']);
+      coaches.push([c.program_id, c.school_name, first, last, r.title, email, r.phone || '', '', c.coaches.url, `Official athletics staff page, read ${dayOf(c.coaches.read_at, c)}`, 'official_university', 'yes', dayOf(c.coaches.read_at, c), '']);
     }
   } else why.push(`coaches: ${c.coaches?.reason || 'not crawled'}`);
   let got = 0; let need = 0;
   for (const [y, s] of Object.entries(c.seasons || {})) {
-    if (Number(y) >= CURRENT_YEAR) continue; // in progress
+    // The current season is included once its regular season is over (from November); the note says when the page was read,
+    // since a team still in the postseason can add games after that.
+    const live = Number(y) >= CURRENT_YEAR;
+    if (live && new Date().getMonth() < 10) continue;
     need++;
     if (!s?.ok) { why.push(`${y}: ${s?.reason || 'not crawled'}`); continue; }
+    // A current-season reading taken mid-season (before November) is a partial record: leave it out rather than show it as the season.
+    if (live && dayOf(s.read_at, c) < `${CURRENT_YEAR}-11-01`) { why.push(`${y}: only a mid-season reading (${dayOf(s.read_at, c)}); re-read failed: ${s.refresh_failed || 'unknown'}`); continue; }
     got++;
     const o = s.overall; const k = s.conf;
-    seasons.push([c.program_id, c.school_name, y, o.wins, o.losses, o.ties, k?.wins ?? '', k?.losses ?? '', k?.ties ?? '', '', s.url, `Official ${y} schedule/results page, read ${today}`, 'official_university', 'yes', today, '']);
+    seasons.push([c.program_id, c.school_name, y, o.wins, o.losses, o.ties, k?.wins ?? '', k?.losses ?? '', k?.ties ?? '', '', s.url, `Official ${y} schedule/results page, read ${dayOf(s.read_at, c)}`, 'official_university', 'yes', dayOf(s.read_at, c), live ? `Record as of ${dayOf(s.read_at, c)}; postseason games after that date are not included.` : '']);
   }
   st.seasons += got; st.seasonsPossible += need;
   if (c.camps_url) probeQueue.push({ c, st });
@@ -111,7 +118,7 @@ fs.writeFileSync(path.join(SEEDS, `programs-crawl${SUFFIX}.csv`), programs.map(l
 
 const md = [`# Official-site crawl â€” coverage report (${today})`, '',
   `${caches.length} ${DIVISION} programs crawled. Coaches and season records were read from each team's own athletics site; nothing was guessed.`,
-  `Completed seasons only (${CURRENT_YEAR} is in progress). Camps: only a link to the official camps page was collected (checked to load); individual camp dates and prices are not imported.`, '',
+  `${new Date().getMonth() < 10 ? `Completed seasons only (${CURRENT_YEAR} is in progress).` : `${CURRENT_YEAR} records are as of the date each page was read.`} Camps: only a link to the official camps page was collected (checked to load); individual camp dates and prices are not imported.`, '',
   '| Conference | Programs | Staff found | Seasons found | Camps link |', '|---|---|---|---|---|'];
 for (const [k, s] of [...stats].sort()) md.push(`| ${k} | ${s.n} | ${s.coaches}/${s.n} | ${s.seasons}/${s.seasonsPossible} | ${s.camps}/${s.n} |`);
 md.push('', '## What could not be read', '');

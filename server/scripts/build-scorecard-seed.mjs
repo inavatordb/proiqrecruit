@@ -1,7 +1,8 @@
 /**
  * College Scorecard pages (fetch-scorecard.mjs) -> server/seeds/recruiting/programs-scorecard.csv
  * Fills enrollment, acceptance rate and (when published) average SAT / ACT midpoint for each program. A school is matched only by an
- * exact normalized name within its state; anything else is listed in data/import/scorecard/REPORT.md and left alone.
+ * exact normalized name within its state, or through data/import/scorecard/aliases.csv (athletics short name -> exact Scorecard name, checked by
+ * hand); anything else is listed in data/import/scorecard/REPORT.md and left alone.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,15 +26,27 @@ for (const s of schools) {
   byKey.set(k, [...(byKey.get(k) || []), s]);
 }
 
+const parseCsvLine = (line) => { const out = []; let cur = ''; let q = false; for (let i = 0; i < line.length; i++) { const c = line[i]; if (q) { if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; } else if (c === '"') q = true; else if (c === ',') { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out; };
+const ALIASES = new Map(fs.readFileSync(path.join(root, 'data', 'import', 'scorecard', 'aliases.csv'), 'utf8').trim().split(/\r?\n/).slice(1)
+  .map(parseCsvLine).map(([st, prog, sc]) => [`${st}|${norm(prog)}`, sc]));
+const STATE_FIX = { 'Puerto Rico': 'PR' };
+
 const svc = createRecruitingService({ loadEntity: (() => { const m = new Map(); return (n) => { if (!m.has(n)) m.set(n, new Map()); return m.get(n); }; })(), persistEntity() {}, seedDir: SEEDS });
 svc.bootstrap();
 const rows = [['program_id', 'school_name', 'sport', 'gender', 'division', 'enrollment', 'acceptance_rate', 'academic_info', 'source_url', 'source_name', 'source_type', 'verified', 'notes']];
 const missed = []; let matched = 0;
 for (const p of svc.rows('CollegeProgram').filter((x) => x.active !== false).sort((a, b) => a.school_name.localeCompare(b.school_name))) {
-  const st = stateAbbr(p.state) || p.state;
-  const hits = [p.official_school_name, p.school_name].filter(Boolean).flatMap((n) => byKey.get(`${st}|${norm(n)}`) || []);
+  const st = STATE_FIX[p.state] || stateAbbr(p.state) || p.state;
+  const names = [p.official_school_name, p.school_name].filter(Boolean);
+  const alias = names.map((n) => ALIASES.get(`${st}|${norm(n)}`)).find(Boolean);
+  const hits = (alias ? [alias] : names).flatMap((n) => byKey.get(`${st}|${norm(n)}`) || []);
   const uniq = [...new Map(hits.map((h) => [h.id, h])).values()];
-  if (uniq.length !== 1) { missed.push(`${p.school_name} (${p.state}) — ${uniq.length ? 'ambiguous' : 'no exact name match'}`); continue; }
+  if (uniq.length !== 1) {
+    const why = /^(Commonwealth University|Pennsylvania Western University)/.test(p.school_name) ? 'Scorecard reports only the merged university, not this campus'
+      : !/^[A-Z]{2}$/.test(st) ? 'not a U.S. school; Scorecard does not cover it'
+      : uniq.length ? 'ambiguous' : 'no exact name match';
+    missed.push(`${p.school_name} (${p.state}) — ${why}`); continue;
+  }
   const s = uniq[0]; matched++;
   const size = s['latest.student.size']; const rate = s['latest.admissions.admission_rate.overall'];
   const sat = s['latest.admissions.sat_scores.average.overall']; const act = s['latest.admissions.act_scores.midpoint.cumulative'];

@@ -130,10 +130,10 @@ describe('import pipeline', () => {
   it('keeps official camps and external events apart; resolves coach_id by name', () => {
     svc.commitImport('coaches', 'school_name,first_name,last_name,title\nDuke,Pat,Lee,Head Coach');
     svc.commitImport('camps', 'program_id,school_name,camp_name,camp_type,start_date,grad_years,official_url,season\n,Duke,Elite ID,Elite ID Camp,2026-07-15,2027;2028,https://goduke.com/camps,2026');
-    const plan = svc.previewImport('idcamps', 'school_name,coach_id,event_name,organization,event_date\nDuke,pat-lee,Showcase,Exact Soccer,2026-12-05\nDuke,nobody-here,Showcase 2,Exact Soccer,2026-12-06');
+    const plan = svc.previewImport('idcamps', 'school_name,coach_id,event_name,organization,event_date\nDuke,pat-lee,Showcase,Exact Soccer,2030-12-05\nDuke,nobody-here,Showcase 2,Exact Soccer,2030-12-06');
     expect(plan.summary).toMatchObject({ new: 2, errors: 0 });
     expect(plan.items[1].messages.join(' ')).toMatch(/matches no coach/);
-    svc.commitImport('idcamps', 'school_name,coach_id,event_name,organization,event_date\nDuke,pat-lee,Showcase,Exact Soccer,2026-12-05');
+    svc.commitImport('idcamps', 'school_name,coach_id,event_name,organization,event_date\nDuke,pat-lee,Showcase,Exact Soccer,2030-12-05');
     const d = svc.detail('duke');
     expect(d.camps.current.map((c) => c.camp_name)).toEqual(['Elite ID']);
     expect(d.camps.current[0]).toMatchObject({ official: true, graduation_years: ['2027', '2028'] });

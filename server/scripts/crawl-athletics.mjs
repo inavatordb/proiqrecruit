@@ -1,7 +1,8 @@
 /**
  * Crawl official athletics sites for each program's current coaching staff, season records, and camps page.
  *
- *   node server/scripts/crawl-athletics.mjs [--division D1] [--conf "Atlantic Coast"] [--limit 20] [--years 2023,2024,2025,2026] [--force]
+ *   node server/scripts/crawl-athletics.mjs [--division D1] [--conf "Atlantic Coast"] [--limit 20] [--years 2023,2024,2025,2026] [--refresh 2026] [--force]
+ *   --refresh re-reads those seasons even when cached (e.g. a season that was still in progress), keeping everything else.
  *
  * What it reads (public pages, a few requests at a time, resumable):
  *   the team's staff page      -> the coaching staff (name, title, email/phone when printed)
@@ -23,6 +24,7 @@ const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : d; };
 const DIVISION = opt('division', 'D1'); const CONF = opt('conf', ''); const LIMIT = Number(opt('limit', 0));
 const YEARS = opt('years', '2023,2024,2025,2026').split(',').map(Number); const FORCE = args.includes('--force');
+const REFRESH = new Set(String(opt('refresh', '')).split(',').filter(Boolean).map(Number));
 const CONCURRENCY = Number(opt('concurrency', 6));
 const UA = 'Mozilla/5.0 (compatible; ProIQRecruitBot/1.0; +https://recruit-ousc.onrender.com)';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -77,7 +79,7 @@ async function findHome(p, out) {
 async function crawlOne(p) {
   const file = cacheFile(p);
   const out = fs.existsSync(file) && !FORCE ? JSON.parse(fs.readFileSync(file, 'utf8')) : { program_id: p.program_code || p.id, school_name: p.school_name, conference: p.conference, seasons: {}, coaches: null, camps_url: '' };
-  const needWork = FORCE || !out.coaches?.ok || YEARS.some((y) => !out.seasons[y]?.ok && out.seasons[y]?.status !== 404);
+  const needWork = FORCE || [...REFRESH].some((y) => YEARS.includes(y)) || !out.coaches?.ok || YEARS.some((y) => !out.seasons[y]?.ok && out.seasons[y]?.status !== 404);
   if (!needWork) return out;
   const save = () => { out.division = DIVISION; out.fetched_at = new Date().toISOString(); fs.writeFileSync(file, JSON.stringify(out)); return out; };
 
@@ -96,7 +98,7 @@ async function crawlOne(p) {
       if (rows.length) { best = { url: r.url, status: r.status, ok: true, rows, reason: '' }; if (!out.camps_url) out.camps_url = findCampsLink(r.html, r.url); break; }
       best = best || { url: r.url, status: r.status, ok: false, rows: [], reason: r.err || (r.html ? 'no coaching staff found on page' : `HTTP ${r.status}`) };
     }
-    out.coaches = best;
+    out.coaches = { ...best, read_at: new Date().toISOString() };
   }
 
   // Seasons: try each platform's URL pattern; the parser rejects a page that does not show the requested season.
@@ -104,7 +106,7 @@ async function crawlOne(p) {
   const yy = (y) => String((y + 1) % 100).padStart(2, '0');
   const patterns = (y) => [`${base}/schedule/${y}`, `${base}/schedule/${y}-${yy(y)}`, `${base}/schedule/season/${y}`, `${root2}/${slug}/${y}-${yy(y)}/schedule`];
   for (const y of YEARS) {
-    if (out.seasons[y]?.ok && !FORCE) continue;
+    if (out.seasons[y]?.ok && !FORCE && !REFRESH.has(y)) continue;
     const order = out.pattern !== undefined ? [out.pattern, ...patterns(y).keys()].filter((v, i, a) => a.indexOf(v) === i) : [...patterns(y).keys()];
     let last = null;
     for (const i of order) {
@@ -115,7 +117,8 @@ async function crawlOne(p) {
       // keep the most informative failure: a page that loaded but showed the wrong season beats a 404
       if (!last || (r.html && !last.status) || (r.html && last.status === 404)) last = res; else if (r.html) last = res;
     }
-    out.seasons[y] = last;
+    // A failed refresh keeps the earlier good reading (with its own read date) rather than erasing it.
+    out.seasons[y] = last?.ok || !out.seasons[y]?.ok ? { ...last, read_at: new Date().toISOString() } : { ...out.seasons[y], refresh_failed: last?.reason || 'failed' };
   }
   return save();
 }
