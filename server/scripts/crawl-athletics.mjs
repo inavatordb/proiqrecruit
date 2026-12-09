@@ -28,6 +28,7 @@ const REFRESH = new Set(String(opt('refresh', '')).split(',').filter(Boolean).ma
 const CONCURRENCY = Number(opt('concurrency', 6));
 // --parts coaches,roster,games,links : re-read only these (always fresh). Never use Sidearm's /schedule/text/ view:
 // it was seen serving another school's or another season's games (2026-12-09). Without --parts the original coaches+seasons crawl runs.
+const ONLY_MISSING = process.argv.includes('--only-missing'); // with --parts games: skip seasons already read
 const PARTS = new Set(String(opt('parts', '')).split(',').filter(Boolean));
 const GAME_YEARS = opt('game-years', '2022,2023,2024,2025,2026').split(',').map(Number);
 const UA = 'Mozilla/5.0 (compatible; ProIQRecruitBot/1.0; +https://recruit-ousc.onrender.com)';
@@ -143,7 +144,7 @@ async function crawlParts(p, out, home, base, save) {
     // A failed re-read keeps the earlier good staff reading (marked stale) rather than erasing it.
     out.coaches = best.ok || !out.coaches?.ok ? { ...best, read_at: at() } : { ...out.coaches, refresh_failed: best.reason };
   }
-  if (PARTS.has('roster')) {
+  if (PARTS.has('roster') && !(ONLY_MISSING && out.roster?.ok)) {
     let best = null;
     for (const suffix of ['/roster', '/roster?view=2', '/roster/season/current']) {
       const r = await polite(`${base}${suffix}`);
@@ -156,9 +157,12 @@ async function crawlParts(p, out, home, base, save) {
   if (PARTS.has('games')) {
     out.games = out.games || {};
     const yy = (y) => String((y + 1) % 100).padStart(2, '0');
-    const pats = (y) => [`${base}/schedule/${y}?grid=true`, `${base}/schedule/${y}`, `${base}/schedule/season/${y}/`, `${base}/schedule/${y}-${yy(y)}?grid=true`, `${base}/schedule/season/${y}-${yy(y)}/`];
+    const pats = (y) => [`${base}/schedule/${y}?grid=true`, `${base}/schedule/${y}`, `${base}/schedule/season/${y}/`, `${base}/schedule/${y}-${yy(y)}?grid=true`, `${base}/schedule/season/${y}-${yy(y)}/`, `${base}/schedule/season/${y}`];
     for (const y of GAME_YEARS) {
-      const order = out.game_pattern !== undefined ? [out.game_pattern, 0, 1, 2, 3, 4].filter((v, i, a) => a.indexOf(v) === i) : [0, 1, 2, 3, 4];
+      const had = out.games[y]; const off = out.seasons?.[y]?.ok ? out.seasons[y].overall : null;
+      const agrees = !off || (had?.record && ['wins', 'losses', 'ties'].every((k) => had.record[k] === off[k]));
+      if (ONLY_MISSING && had?.ok && agrees && !/\/schedule\/text\b/.test(had.url || '')) continue;
+      const order = out.game_pattern !== undefined ? [out.game_pattern, 0, 1, 2, 5, 3, 4].filter((v, i, a) => a.indexOf(v) === i) : [0, 1, 2, 5, 3, 4];
       let res = null;
       for (const i of order) {
         const r = await polite(pats(y)[i]);

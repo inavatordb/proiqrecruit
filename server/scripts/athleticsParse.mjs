@@ -153,30 +153,42 @@ export function heightInches(raw) {
 }
 
 /** Roster table -> { ok, season, players:[...] }. Rejects pages without a real player table. */
-/** Card-layout rosters (e.g. Clemson): name, #, position, then info items for height, hometown and class. */
+/**
+ * Card/list-layout rosters (WMT sites: Clemson, Stanford, UCLA, Purdue ...): one item per person with a title link,
+ * a position, a jersey number and "profile field" values. Labelled fields (hometown, high school, previous school,
+ * class level, height) are used when present; otherwise height and class are recognised by their form.
+ */
 function rosterCards(html) {
+  const splitters = [/class="roster-card(?=[ "])/, /class="roster-card-item(?=[ "])/, /class="roster-list-item(?=[ "])/];
+  const chunks = splitters.map((re) => html.split(re).slice(1)).sort((a, b) => b.length - a.length)[0];
+  const fix = (s) => strip(s).replace(/&prime;|[′’]/g, "'").replace(/&Prime;|[″”]/g, '"');
   const out = [];
-  for (const raw of html.split(/class="roster-card(?=[ "])/).slice(1)) {
-    const p = raw.split(/roster-card__footer/)[0];
-    const name = strip((p.match(/roster-card__title-link[^>]*>([\s\S]*?)<\/a>/) || [])[1] || '');
-    if (!name || name.split(' ').length < 2) continue;
-    const position = strip((p.match(/roster-card__position[^>]*>([\s\S]*?)<\/span>/) || [])[1] || '');
-    if (!posGroup(position)) continue; // staff cards share the layout but carry a title, not a playing position
-    const items = [...p.matchAll(/info-item[^>]*>([\s\S]*?)<\/span>/g)]
-      .map((m) => strip(m[1]).replace(/&prime;|[′’]/g, "'").replace(/&Prime;|[″”]/g, '"'));
-    const htRaw = items.find((x) => /^\d['-]\s*\d{1,2}"?$/.test(x.replace(/\s+/g, '')) && heightInches(x)) || '';
-    const clsRaw = items.find((x) => x !== htRaw && !/\d['"]/.test(x) && normClass(x).year) || '';
-    const hometown = items.find((x) => x !== clsRaw && x !== htRaw) || '';
+  for (const raw of chunks) {
+    const p = raw.split(/__footer|social-links/)[0] + (raw.match(/roster-[a-z_-]*profile-fields[\s\S]*/) || [''])[0].slice(0, 4000);
+    const one = (re) => { const m = p.match(re); return m ? fix(m[1]) : ''; };
+    const name = one(/class="roster-[a-z-]*__title(?:-link)?(?:\s[^"]*)?"[^>]*>([\s\S]*?)<\/a>/);
+    if (!name || name.split(' ').length < 2 || name.length > 60) continue;
+    const position = one(/class="roster-[a-z-]*__position[^"]*"[^>]*>([\s\S]*?)<\/(?:span|strong|div)>/) || one(/profile-field--position[^"]*"[^>]*>([\s\S]*?)<\/(?:span|strong)>/);
+    if (!posGroup(position)) continue; // staff share the layout but carry a title, not a playing position
+    const labelled = (key) => one(new RegExp(`(?:field|value)--${key}[^"]*"[^>]*>([\\s\\S]*?)</(?:span|strong)>`));
+    const items = [...p.matchAll(/class="[^"]*(?:info-item|profile-field__value|profile-field--basic|profile-field__value--basic)[^"]*"[^>]*>([\s\S]*?)<\/(?:span|strong)>/g)].map((m) => fix(m[1])).filter(Boolean);
+    const isHt = (x) => /^\d['-]\s*\d{1,2}(\s*\d\/\d)?"?$/.test(x.replace(/\s+/g, '')) && heightInches(x);
+    const htRaw = labelled('height') || items.find(isHt) || '';
+    const clsRaw = labelled('class-level') || items.find((x) => x !== htRaw && !/\d['"]/.test(x) && x.length <= 20 && normClass(x).year) || '';
+    const hometown = labelled('hometown') || items.find((x) => x !== clsRaw && x !== htRaw && /,/.test(x)) || '';
     const cls = normClass(clsRaw);
     out.push({
-      number: ((p.match(/jersey-number[^>]*>([\s\S]*?)<\//) || [])[1] || '').replace(/[^0-9]/g, '').slice(0, 3),
-      name: name.slice(0, 60), position: position.slice(0, 40), pos_group: posGroup(position),
+      number: one(/jersey-number[^>]*>([\s\S]*?)<\//).replace(/[^0-9]/g, '').slice(0, 3),
+      name, position: position.slice(0, 40), pos_group: posGroup(position),
       class_raw: clsRaw.slice(0, 20), class_year: cls.year, redshirt: cls.redshirt,
       height: htRaw ? htRaw.replace(/\s+/g, '') : '', height_in: heightInches(htRaw),
-      hometown: hometown.slice(0, 80), high_school: '', previous_school: '', club: '',
+      hometown: hometown.slice(0, 80), high_school: (labelled('high-school') || labelled('school')).slice(0, 100),
+      previous_school: labelled('previous-school').slice(0, 80), club: labelled('club').slice(0, 80),
     });
   }
-  return out;
+  // A player appears once; some layouts print the list twice.
+  const seen = new Set();
+  return out.filter((x) => { const k = `${x.number}|${x.name}`; if (seen.has(k)) return false; seen.add(k); return true; });
 }
 
 export function parseRoster(html) {
@@ -187,7 +199,7 @@ export function parseRoster(html) {
     const ni = col(h, /^(full )?name$|^player$/); const pi = col(h, /^pos(ition)?\.?$/); const ci = col(h, /^(cl|class|yr|year|academic year|elig(ibility)?)\.?$/);
     if (ni < 0 || pi < 0 || ci < 0) continue;
     const idx = {
-      no: col(h, /^(#|no\.?|number|num)$/), ht: col(h, /^(ht|height)\.?$/), home: col(h, /hometown/), hs: col(h, /^high school$/),
+      no: col(h, /^(#|no\.?|number|num|#? ?jersey( number| no\.?)?)$/), ht: col(h, /^(ht|height)\.?$/), home: col(h, /hometown/), hs: col(h, /^high school$/),
       prev: col(h, /previous|last school|former school|transfer/), club: col(h, /club/), major: col(h, /^major$/),
     };
     const players = [];
@@ -271,9 +283,24 @@ export function parseGames(html, year) {
  */
 export function parseGameCards(html, year) {
   const parts = html.split(/class="s-game-card s-game-card--standard/).slice(1);
-  if (!parts.length) return { ok: false, reason: 'no results table or game cards on page' };
-  const iso = [...html.matchAll(/"(\d{4})-(\d{2})-\d{2}T\d{2}:\d{2}:\d{2}/g)].map((d) => [+d[1], +d[2]]);
-  if (iso.length && iso.filter(([y, mo]) => (y === year && mo >= 7) || (y === year + 1 && mo <= 1)).length < iso.length * 0.6) return { ok: false, reason: `page does not show ${year} games` };
+  if (!parts.length) return parseWmtEvents(html, year);
+  // Cards print "Aug 14 (Thu)": the weekdays only line up with the dates in one year, which proves the season.
+  // (Timestamps elsewhere on the page belong to news items, so they can't be used for this.)
+  const DOW = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  let dowOk = 0; let dowAll = 0;
+  for (const at of html.matchAll(/header-game-date-details[^>]*>/g)) {
+    const d = strip(`<x ${html.slice(at.index, at.index + 400)}`).match(/([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})\s*\(([A-Za-z]{3})/);
+    if (!d) continue;
+    const mo = MONTHS[d[1].toLowerCase()]; const wd = DOW.indexOf(d[3].toLowerCase());
+    if (!mo || wd < 0) continue;
+    dowAll++;
+    if (new Date(Date.UTC(mo <= 6 ? year + 1 : year, mo - 1, +d[2])).getUTCDay() === wd) dowOk++;
+  }
+  if (dowAll >= 3 && dowOk < dowAll * 0.8) return { ok: false, reason: `page does not show ${year} games (weekdays fit another year)` };
+  if (dowAll < 3) {
+    const iso = [...html.matchAll(/"(\d{4})-(\d{2})-\d{2}T\d{2}:\d{2}:\d{2}/g)].map((d) => [+d[1], +d[2]]);
+    if (iso.length && iso.filter(([y, mo]) => (y === year && mo >= 7) || (y === year + 1 && mo <= 1)).length < iso.length * 0.6) return { ok: false, reason: `page does not show ${year} games` };
+  }
   const field = (p, id) => { const m = p.match(new RegExp(`data-test-id="[^"]*${id}[^"]*"[^>]*>([\\s\\S]*?)</(?:a|span|p|div)>`)); return m ? strip(m[1]) : ''; };
   const games = [];
   for (const raw of parts) {
@@ -294,15 +321,78 @@ export function parseGameCards(html, year) {
       opp_rank: rank ? +rank : null,
       site: /\bat\s/.test(lead.slice(0, 40)) && !/\bvs\.?\s/.test(lead.slice(0, 15)) ? 'away' : '',
       tournament: tour ? strip(tour).slice(0, 80) : '',
-      exhibition: /\b(exh|exhibition|scrimmage)\b/i.test(oppRaw),
+      // Some sites print "Exhibition" as its own label on the card rather than in the opponent name.
+      exhibition: /\b(exh|exhibition|scrimmage)\b/i.test(`${oppRaw} ${strip(`<x ${p}`)}`),
       result: m ? m[1].toUpperCase().replace('D', 'T') : '', gf: m ? +m[2] : null, ga: m ? +m[3] : null, note: m ? m[4].replace(/[(),]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30) : '',
     });
   }
+  dropSpring(games);
   const played = games.filter((g) => g.result && !g.exhibition);
   if (played.length < 3) return { ok: false, reason: `only ${played.length} results on page` };
   const rec = { wins: 0, losses: 0, ties: 0 };
   for (const g of played) rec[g.result === 'W' ? 'wins' : g.result === 'L' ? 'losses' : 'ties']++;
   return { ok: true, games, record: rec, layout: 'cards' };
+}
+
+/** Spring (Feb–Jul) games are non-championship friendlies listed on the same page; they aren't part of the season record. */
+function dropSpring(games) {
+  for (let i = games.length - 1; i >= 0; i--) { const mo = +(games[i].date || '').slice(5, 7); if (mo >= 2 && mo <= 7) games.splice(i, 1); }
+}
+
+/**
+ * WMT Digital schedule pages (/schedule/season/YYYY): one "schedule-event-item" per game, dated "Thu, Aug 21".
+ * The weekday must fit the requested season, as with Sidearm cards.
+ */
+export function parseWmtEvents(html, year) {
+  // Every WMT variant opens each game with a "schedule-event-date" block; what follows (up to the next one) is that game.
+  const parts = html.split(/class="schedule-event-date(?=[ "])/).slice(1);
+  if (!parts.length) return { ok: false, reason: 'no results table or game cards on page' };
+  const DOW = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  const games = []; let dowAll = 0; let dowOk = 0;
+  for (const p of parts) {
+    const grab = (re) => { const m = p.match(re); return m ? strip(m[1]) : ''; };
+    const nameRaw = grab(/schedule-item-team__opponent[^>]*>([\s\S]*?)<\/div>/)
+      || grab(/schedule-event-default__name[^>]*>([\s\S]*?)<\/strong>/)
+      || grab(/schedule-default-event__name[^>]*>([\s\S]*?<\/span>)\s*<\/span>/)
+      || grab(/schedule-[a-z-]*__name[^>]*>([\s\S]*?)<\/(?:strong|span|div)>/);
+    const divider = (nameRaw.match(/^(vs\.?|at|@)\s+/i) || [])[1] || '';
+    const name = nameRaw.replace(/^(vs\.?|at|@)\s+/i, '').trim();
+    if (!name) continue;
+    const dateBlock = p.split(/<\/strong>/)[0];
+    const when = [...dateBlock.matchAll(/<time[^>]*>([\s\S]*?)<\/time>/g)].map((t) => strip(t[1])).join(' ');
+    const dm = when.match(/(?:([A-Za-z]{3})[a-z]*,?\s+)?([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})/);
+    let date = '';
+    if (dm && MONTHS[dm[2].toLowerCase()]) {
+      const mo = MONTHS[dm[2].toLowerCase()]; const y = mo <= 6 ? year + 1 : year;
+      date = `${y}-${String(mo).padStart(2, '0')}-${String(+dm[3]).padStart(2, '0')}`;
+      const wd = dm[1] ? DOW.indexOf(dm[1].toLowerCase()) : -1;
+      if (wd >= 0) { dowAll++; if (new Date(Date.UTC(y, mo - 1, +dm[3])).getUTCDay() === wd) dowOk++; }
+    }
+    const resTxt = grab(/schedule-event-item-result__label[^>]*>([\s\S]*?)<\/div>/).replace(/\b(Win|Loss|Tie|Draw)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+    const m = resTxt.match(/^(W|L|T|D)\s*,?\s*(\d{1,2})\s*-\s*(\d{1,2})(.*)$/i);
+    const rank = (name.match(/^(?:#|No\.?\s*)(\d{1,2})\s*/i) || [])[1];
+    const venue = ((p.slice(0, 200).match(/schedule-event-date--venue-(away|neutral|home)/) || [])[1]
+      || grab(/schedule-event-date__venue-type[^>]*>([\s\S]*?)<\/strong>/) || (/^at|@/i.test(divider) ? 'away' : '')).toLowerCase();
+    const tour = grab(/schedule-event-[a-z-]*(?:tournament|event-name)[^>]*>([\s\S]*?)<\/(?:strong|span|div)>/);
+    games.push({
+      date, opponent: name.replace(/^(?:#|No\.?\s*)\d{1,2}\s*/i, '').replace(/\s*\((?:exh\.?|exhibition)\)\s*/i, ' ').trim().slice(0, 80), opp_rank: rank ? +rank : null,
+      site: venue === 'away' ? 'away' : venue === 'neutral' ? 'neutral' : '', tournament: tour.slice(0, 80),
+      exhibition: /class="schedule-event-exhibition/.test(p) || /\b(exh|exhibition|scrimmage)\b/i.test(name),
+      result: m ? m[1].toUpperCase().replace('D', 'T') : '', gf: m ? +m[2] : null, ga: m ? +m[3] : null, note: m ? m[4].replace(/[(),]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30) : '',
+    });
+  }
+  if (dowAll >= 3 && dowOk < dowAll * 0.8) return { ok: false, reason: `page does not show ${year} games (weekdays fit another year)` };
+  if (dowAll < 3) return { ok: false, reason: 'no weekdays on page to confirm the season' };
+  // Some layouts print each game twice (mobile + desktop); keep one per date and opponent, preferring the one with a result.
+  const seen = new Map();
+  for (const g of games) { const k = `${g.date}|${g.opponent.toLowerCase()}`; const o = seen.get(k); if (!o || (!o.result && g.result)) seen.set(k, g); }
+  games.splice(0, games.length, ...seen.values());
+  dropSpring(games);
+  const played = games.filter((g) => g.result && !g.exhibition);
+  if (played.length < 3) return { ok: false, reason: `only ${played.length} results on page` };
+  const rec = { wins: 0, losses: 0, ties: 0 };
+  for (const g of played) rec[g.result === 'W' ? 'wins' : g.result === 'L' ? 'losses' : 'ties']++;
+  return { ok: true, games, record: rec, layout: 'wmt' };
 }
 
 /** The athletics site's academic support / student-athlete development page (link text decides). */

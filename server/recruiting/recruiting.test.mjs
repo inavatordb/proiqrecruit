@@ -100,8 +100,11 @@ describe('search + program page', () => {
     expect(d.camps.current).toHaveLength(1);
     expect(d.camps.previous).toHaveLength(1);
     expect(svc.search({ champion: '1' }).results.map((r) => r.school_name)).toEqual(['University of Puerto Rico at Bayamón']);
-    expect(svc.search({ top: '15', division: 'D2' }).total).toBe(1);
-    expect(svc.search({ ranked: '1', division: 'D2' }).total).toBe(1);
+    // The bundled seed now carries real D2 polls, so check this school is among the matches rather than the only one.
+    const has = (q) => svc.search({ ...q, division: 'D2', limit: 500 }).results.some((r) => r.school_name === 'University of Puerto Rico at Bayamón');
+    expect(has({ top: '15' })).toBe(true);
+    expect(has({ ranked: '1' })).toBe(true);
+    expect(has({ top: '5' })).toBe(false);
   });
 });
 

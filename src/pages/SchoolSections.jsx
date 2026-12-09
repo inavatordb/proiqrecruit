@@ -289,6 +289,64 @@ export function PerformanceSection({ data, Trust, admin, ncaaLine }) {
   );
 }
 
+/* ------------------------------------------------ rankings ------------------------------------------------ */
+const shortDate = (d) => { const [, m, dd] = d.split('-').map(Number); return `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]} ${dd}`; };
+
+export function RankingsSection({ seasons, older = [], currentYear }) {
+  return (
+    <Section title="National rankings" id="rankings">
+      <div className="text-xs text-slate-400">IWSOC Coaches Poll, in partnership with United Soccer Coaches (Top 25), as published on unitedsoccercoaches.org. Earlier seasons come from the Internet Archive's copies of that official page.</div>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+        {seasons.map(({ season, history, polls_on_file: n, first_poll: first, last_poll: last, poll_source: src, final_poll_on_file: finalOnFile }) => {
+          const o = history?.organizations.find((x) => x.organization === 'United Soccer Coaches') || history?.organizations[0];
+          const series = (o?.series || []).filter((x) => x.type !== 'final' || !o.series.some((y) => y.date === x.date && y !== x));
+          const chart = series.map((x) => ({ label: x.type === 'preseason' ? 'Pre' : x.type === 'final' ? 'Final' : x.week ? `Wk ${x.week}` : shortDate(x.date), date: x.date, rank: x.rank }));
+          const ongoing = season >= currentYear && !finalOnFile;
+          const finalTxt = o?.final != null ? `#${o.final}` : finalOnFile ? 'NR' : ongoing && o?.latest != null ? `#${o.latest}` : '—';
+          const finalLbl = o?.final != null || finalOnFile ? 'Final' : ongoing ? `Latest${o?.latest_date ? ` (${shortDate(o.latest_date)})` : ''}` : 'Final (not on file)';
+          return (
+            <div key={season} className={`${C.card} p-4 space-y-3`}>
+              <div className="flex items-center justify-between"><div className="text-lg font-black text-red-400">{season}</div>{ongoing && <Chip tone="sky">Final poll pending</Chip>}</div>
+              {o ? (
+                <>
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className={`${C.inset} py-2`}><div className="text-2xl font-black">#{o.highest}</div><div className="text-[11px] text-slate-400">Highest</div></div>
+                    <div className={`${C.inset} py-2`}><div className="text-2xl font-black">{finalTxt}</div><div className="text-[11px] text-slate-400">{finalLbl}</div></div>
+                    <div className={`${C.inset} py-2`}><div className="text-2xl font-black">{o.preseason != null ? `#${o.preseason}` : 'NR'}</div><div className="text-[11px] text-slate-400">Preseason</div></div>
+                  </div>
+                  {chart.length >= 2 && (
+                    <div className="h-32">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <ComposedChart data={chart} margin={{ top: 6, right: 6, left: -26, bottom: 0 }}>
+                          <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
+                          <XAxis dataKey="label" stroke="#94a3b8" fontSize={10} interval="preserveStartEnd" />
+                          <YAxis reversed domain={[1, 25]} ticks={[1, 10, 25]} stroke="#94a3b8" fontSize={10} />
+                          <Tooltip contentStyle={{ background: '#0b1426', border: '1px solid rgba(255,255,255,.15)', borderRadius: 12, color: '#fff' }} formatter={(v) => [`#${v}`, 'Rank']} labelFormatter={(l, pl) => `${l}${pl?.[0]?.payload?.date ? ` · ${pl[0].payload.date}` : ''}`} />
+                          <Line dataKey="rank" type="monotone" stroke="#f87171" strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false} />
+                        </ComposedChart>
+                      </ResponsiveContainer>
+                    </div>
+                  )}
+                  <div className="text-xs text-slate-400">Ranked in {series.filter((x) => x.type !== 'final').length} of {n || '?'} polls on file{first ? ` (${shortDate(first)}–${shortDate(last)})` : ''}.</div>
+                </>
+              ) : n ? (
+                <><div className="text-slate-200 font-semibold">Not in the Top 25</div><div className="text-xs text-slate-500">Not ranked in any of the {n} {season} polls on file ({shortDate(first)}–{shortDate(last)}).</div></>
+              ) : (
+                <><div className="text-slate-200 font-semibold">No polls on file</div><div className="text-xs text-slate-500">We don't have the {season} polls for this division yet.</div></>
+              )}
+              {(o?.source_urls?.[0] || src) && <ExtLink href={o?.source_urls?.[0] || src} className="text-xs inline-flex items-center gap-1">Official poll page <ExternalLink className="w-3 h-3" /></ExtLink>}
+            </div>
+          );
+        })}
+      </div>
+      {older.length > 0 && <div className="text-sm text-slate-300 space-y-1">{older.map((row) => (
+        <div key={row.season}>{row.season}: {row.organizations.map((o) => `${o.organization} highest #${o.highest}${o.final != null ? `, final #${o.final}` : ''}`).join(' · ')}</div>
+      ))}</div>}
+      <div className="text-[11px] text-slate-500">“Final” is the last poll of the season, published after the NCAA tournament. Where the archived page stops before the end of a season, the final shown comes from the separately listed final poll{' '}and may be marked unverified.</div>
+    </Section>
+  );
+}
+
 /* ------------------------------------------- academics & campus ------------------------------------------- */
 const SETTING_NOTE = {
   'highly residential': 'At least half of degree-seeking undergraduates live on campus and at least 80% attend full time (Carnegie definition).',

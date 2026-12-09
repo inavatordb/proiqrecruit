@@ -8,7 +8,7 @@ import { fmtDateLong } from '../api';
 import { C, Chip, DivisionChip, Section, Stat, Loading, ErrorBox, VerificationBadge, SaveButton, ShareButton, SchoolAvatar, CoachEmail, ExtLink, Btn, Empty } from '../ui';
 import { CampRow, ExternalEventRow } from './CampsPage';
 import Workspace from './Workspace';
-import { RosterSection, PerformanceSection, CampusSection } from './SchoolSections';
+import { RosterSection, PerformanceSection, CampusSection, RankingsSection } from './SchoolSections';
 
 const SECTIONS = [['snapshot', 'Snapshot'], ['staff', 'Coaches'], ['roster', 'Roster'], ['performance', 'Performance'], ['rankings', 'Rankings'], ['camps', 'Camps'], ['academics', 'Academics & campus'], ['links', 'Links']];
 
@@ -152,28 +152,7 @@ export default function SchoolPage() {
 
       <PerformanceSection data={data} Trust={Trust} admin={viewer.is_admin} ncaaLine={ncaaLine} />
 
-      <Section title="National rankings" id="rankings">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {(years.length ? years : [new Date().getFullYear() - 1, new Date().getFullYear() - 2, new Date().getFullYear() - 3]).map((yr) => {
-            const row = rankings.find((r) => r.season === yr);
-            return (
-              <div key={yr} className={`${C.card} p-4 space-y-2`}>
-                <div className="text-sm font-bold text-red-400">{yr}</div>
-                {row ? row.organizations.map((o) => (
-                  <div key={o.organization} className="text-sm">
-                    <div className="text-xs text-slate-400">{o.organization}</div>
-                    <div className="flex gap-4 font-bold text-white"><span>Highest: #{o.highest}</span>{o.final != null && <span>Final: #{o.final}</span>}{o.preseason != null && <span className="text-slate-300 font-semibold">Pre: #{o.preseason}</span>}</div>
-                    {o.source_urls[0] && <ExtLink href={o.source_urls[0]} className="text-xs">Source</ExtLink>}
-                  </div>
-                )) : <><div className="text-slate-200 font-semibold">Not nationally ranked</div><div className="text-xs text-slate-500">No ranking on file for {yr}.</div></>}
-              </div>
-            );
-          })}
-        </div>
-        {rankings.filter((r) => !years.includes(r.season)).map((row) => (
-          <div key={row.season} className="text-sm text-slate-300">{row.season}: {row.organizations.map((o) => `${o.organization} highest #${o.highest}${o.final != null ? `, final #${o.final}` : ''}`).join(' · ')}</div>
-        ))}
-      </Section>
+      <RankingsSection seasons={data.ranking_seasons || []} older={rankings.filter((r) => !(data.ranking_seasons || []).some((x) => x.season === r.season))} currentYear={new Date().getFullYear()} />
 
       <Section title="Camps" id="camps">
         <div className="rounded-xl border border-sky-400/20 bg-sky-400/5 px-4 py-3 text-sm text-sky-100">

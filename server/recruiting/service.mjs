@@ -413,6 +413,39 @@ export function createRecruitingService({ loadEntity, persistEntity, now = () =>
   }
 
   /* ---------------------------------- detail ---------------------------------- */
+  /** Official polls on file per division and season (distinct poll dates across all programs). */
+  function pollCoverage(idx) {
+    if (idx.pollCoverage) return idx.pollCoverage;
+    const cov = new Map();
+    for (const [pid, list] of idx.rankings) {
+      for (const r of list) {
+        if (r.verification_status === 'archived' || !r.ranking_date || r.verification_status !== 'verified') continue;
+        // The poll's own division (from its page), not the program's: schools that moved D2 -> D1 keep their D2 polls.
+        const div = /ncaa-dii-women/.test(r.source_url || '') ? 'D2' : /ncaa-di-women/.test(r.source_url || '') ? 'D1' : idx.byId.get(pid)?.division;
+        const k = `${div}:${r.season}:${r.organization}`;
+        if (!cov.has(k)) cov.set(k, { dates: new Set(), source_url: r.source_url });
+        cov.get(k).dates.add(r.ranking_date);
+      }
+    }
+    idx.pollCoverage = cov;
+    return cov;
+  }
+
+  function rankingSeasons(idx, p, rks, seasons) {
+    const hist = new Map(rankingHistory(rks).map((h) => [h.season, h]));
+    const cov = pollCoverage(idx);
+    return seasons.map((season) => {
+      const c = cov.get(`${p.division}:${season}:United Soccer Coaches`);
+      const dates = c ? [...c.dates].sort() : [];
+      return {
+        season, history: hist.get(season) || null,
+        polls_on_file: dates.length, first_poll: dates[0] || '', last_poll: dates[dates.length - 1] || '', poll_source: c?.source_url || '',
+        // A poll published in December/January is the season's final poll (after the College Cup).
+        final_poll_on_file: dates.some((d) => /-(12|01)-/.test(d)),
+      };
+    });
+  }
+
   function rankingHistory(rks) {
     const bySeason = new Map();
     for (const r of rks) {
@@ -431,6 +464,10 @@ export function createRecruitingService({ loadEntity, persistEntity, now = () =>
         return {
           organization, highest: hi.rank, final: final?.rank ?? null, preseason: pre?.rank ?? null,
           weeks: list.filter((r) => r.ranking_type === 'weekly').length,
+          latest: [...list].filter((r) => r.ranking_date).sort((a, b) => b.ranking_date.localeCompare(a.ranking_date))[0]?.rank ?? null,
+          latest_date: [...list].filter((r) => r.ranking_date).sort((a, b) => b.ranking_date.localeCompare(a.ranking_date))[0]?.ranking_date || '',
+          series: list.filter((r) => r.ranking_date).sort((a, b) => a.ranking_date.localeCompare(b.ranking_date))
+            .map((r) => ({ date: r.ranking_date, rank: r.rank, type: r.ranking_type, week: r.week || '' })),
           source_urls: [...new Set(list.map((r) => r.source_url).filter(Boolean))].slice(0, 3),
           verified: list.every((r) => r.verification_status === 'verified'),
         };
@@ -517,6 +554,7 @@ export function createRecruitingService({ loadEntity, persistEntity, now = () =>
       current_season: seasons.find((s) => s.is_current_season) || null,
       recent_season_years: recentCompleted,
       rankings: rankingHistory(idx.rankings.get(p.id) || []),
+      ranking_seasons: rankingSeasons(idx, p, idx.rankings.get(p.id) || [], [currentYear(), currentYear() - 1, currentYear() - 2]),
       camps: { current_year: year, previous_year: year - 1, current: camps.filter((c) => c.year === year), previous: camps.filter((c) => c.year === year - 1) },
       id_appearances: { upcoming: ids.filter((e) => e.upcoming).reverse(), recent: ids.filter((e) => !e.upcoming) },
       roster, results, standings,

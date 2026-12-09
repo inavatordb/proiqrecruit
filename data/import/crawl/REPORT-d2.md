@@ -23,8 +23,8 @@
 | Northern Sun Intercollegiate Conference | 16 | 16/16 | 64/64 | 15/16 |
 | Pacific West Conference | 10 | 10/10 | 39/40 | 8/10 |
 | Peach Belt Conference | 10 | 10/10 | 36/40 | 9/10 |
-| Pennsylvania State Athletic Conference | 17 | 17/17 | 64/68 | 16/17 |
-| Rocky Mountain Athletic Conference | 13 | 12/13 | 48/52 | 9/13 |
+| Pennsylvania State Athletic Conference | 17 | 17/17 | 64/68 | 15/17 |
+| Rocky Mountain Athletic Conference | 13 | 12/13 | 48/52 | 8/13 |
 | South Atlantic Conference | 11 | 5/11 | 20/24 | 4/11 |
 | Sunshine State Conference | 11 | 10/11 | 40/40 | 8/11 |
 

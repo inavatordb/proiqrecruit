@@ -42,7 +42,6 @@
 
 ### American Conference
 - North Texas â€” roster: HTTP 404; 2026 results: games add up to 7-7-6, official record 6-7-6
-- Tulsa â€” 2026 results: games add up to 6-10-4, official record 6-9-4
 
 ### Atlantic 10 Conference
 - George Mason â€” 2023: page does not show 2023 games; 2024: page does not show 2024 games; 2025: page does not show 2025 games; 2026: no overall record on page; roster: HTTP 404
@@ -51,23 +50,23 @@
 - Louisville â€” roster: HTTP 404
 - Miami (FL) â€” coaches: team page not found (HTTP 200)
 - Notre Dame â€” 2023: HTTP 404; 2024: HTTP 404; 2025: HTTP 404; 2026: HTTP 404
-- Pittsburgh â€” coaches: no coaching staff found on page; 2023 results: games add up to 18-6-1, official record 17-6-1
-- Stanford â€” roster: HTTP 404
-- Virginia â€” 2023: HTTP 404; 2024: HTTP 404; 2025: HTTP 404; roster: HTTP 404
-- Virginia Tech â€” roster: HTTP 404
+- Pittsburgh â€” coaches: no coaching staff found on page
+- Virginia â€” 2023: HTTP 404; 2024: HTTP 404; 2025: HTTP 404
 
 ### Atlantic Sun Conference
 - Queens â€” 2023: HTTP 200; 2024: HTTP 200; 2025: HTTP 200
 - West Florida â€” 2023 results: games add up to 14-3-1, official record 15-3-1; 2024 results: games add up to 15-1-4, official record 17-1-4; 2025 results: games add up to 17-1-2, official record 18-1-2
 
 ### Big 12 Conference
+- Arizona â€” 2023 results: games add up to 6-9-5, official record 6-8-5
 - Arizona State â€” coaches: HTTP 404; 2023: HTTP 404; 2024: HTTP 404; 2025: HTTP 404; roster: HTTP 404
-- Cincinnati â€” roster: HTTP 404
-- Colorado â€” 2026 results: games add up to 18-5-2, official record 17-5-2
+- Kansas State â€” 2023 results: games add up to 4-12-4, official record 3-12-3
 - Oklahoma State â€” 2026 results: games add up to 8-8-4, official record 7-8-4
+- Texas Tech â€” 2024 results: games add up to 16-5-2, official record 15-5-2; 2025 results: games add up to 15-2-5, official record 14-2-5
 
 ### Big East Conference
 - Creighton â€” roster: HTTP 404
+- Seton Hall â€” 2023 results: games add up to 5-7-5, official record 6-7-5
 
 ### Big Sky Conference
 - Idaho State â€” 2026: no overall record on page
@@ -75,21 +74,19 @@
 
 ### Big South Conference
 - High Point â€” roster: HTTP 404
-- Radford â€” 2026 results: games add up to 9-9-1, official record 9-8-1
+- Radford â€” 2024 results: games add up to 10-4-6, official record 9-4-5; 2026 results: games add up to 9-9-1, official record 9-8-1
 
 ### Big Ten Conference
-- Iowa â€” 2023: HTTP 404; 2024: HTTP 404; 2025: HTTP 404; roster: HTTP 404
+- Iowa â€” 2023: HTTP 404; 2024: HTTP 404; 2025: HTTP 404
 - Nebraska â€” 2026: only a mid-season reading (2026-10-09); re-read failed: unknown
 - Ohio State â€” coaches: no coaching staff found on page; 2023: page does not show 2023 games; 2024: page does not show 2024 games; 2025: page does not show 2025 games; roster: HTTP 404
-- Oregon â€” 2026 results: games add up to 7-9-3, official record 6-9-3
+- Oregon â€” 2024 results: games add up to 6-11-3, official record 5-11-2; 2026 results: games add up to 7-9-3, official record 6-9-3
 - Penn State â€” coaches: HTTP 404; roster: HTTP 404
-- Purdue â€” roster: HTTP 404
-- UCLA â€” coaches: HTTP 404; roster: HTTP 404
+- UCLA â€” coaches: HTTP 404
 
 ### Big West Conference
 - Cal State Fullerton â€” 2024 results: games add up to 6-10-4, official record 6-9-4
-- Cal State Northridge â€” 2025 results: games add up to 9-7-5, official record 8-7-5
-- California Baptist â€” roster: HTTP 404
+- California Baptist â€” roster: HTTP 404; 2023 results: games add up to 12-2-6, official record 11-2-6
 - UC San Diego â€” 2024 results: games add up to 4-12-4, official record 3-12-4; 2025 results: games add up to 6-6-8, official record 5-6-8
 - UC Santa Barbara â€” 2023 results: games add up to 5-8-7, official record 4-8-7; 2024 results: games add up to 9-6-9, official record 8-6-9; 2025 results: games add up to 14-5-5, official record 13-5-5; 2026 results: games add up to 9-5-7, official record 8-5-7
 - Utah Valley â€” 2024 results: games add up to 14-5-2, official record 12-5-2; 2025 results: games add up to 15-5-3, official record 14-5-3
@@ -100,7 +97,6 @@
 ### Conference USA
 - Kennesaw State â€” roster: HTTP 404; 2025 results: games add up to 4-11-4, official record 2-11-4
 - New Mexico State â€” roster: HTTP 404
-- Western Kentucky â€” 2026 results: games add up to 14-2-7, official record 13-2-6
 
 ### Horizon League
 - Northern Kentucky â€” 2023 results: games add up to 9-4-10, official record 8-4-8
@@ -117,14 +113,12 @@
 
 ### Missouri Valley Conference
 - Indiana State â€” 2025 results: games add up to 9-6-6, official record 8-6-6; 2026 results: games add up to 9-4-7, official record 8-4-7
-- Murray State â€” 2023 results: games add up to 6-9-7, official record 6-8-6; 2026 results: games add up to 6-10-6, official record 5-9-6
 - Southern Illinois â€” 2026 results: games add up to 15-5-0, official record 15-4-0
 
 ### Mountain West Conference
 - Hawaii â€” 2023 results: games add up to 5-8-4, official record 5-8-3
 - Nevada â€” 2025 results: games add up to 2-15-2, official record 2-14-2; 2026 results: games add up to 6-13-1, official record 5-13-1
-- New Mexico â€” coaches: HTTP 404; 2023: HTTP 404; 2024: HTTP 404; 2025: HTTP 404; roster: HTTP 404
-- San Jose State â€” roster: HTTP 404
+- New Mexico â€” coaches: HTTP 404; 2023: HTTP 404; 2024: HTTP 404; 2025: HTTP 404
 - Wyoming â€” 2023: page does not show 2023 games; 2024: no overall record on page; 2025: no overall record on page
 
 ### Northeast Conference
@@ -136,21 +130,22 @@
 - Western Illinois â€” 2025 results: games add up to 2-17-1, official record 1-17-1
 
 ### Pac-12 Conference
+- Boise State â€” 2023 results: games add up to 12-4-6, official record 11-4-6
 - Fresno State â€” 2023 results: games add up to 5-10-6, official record 5-9-6; 2024 results: games add up to 7-9-4, official record 7-9-3
-- San Diego State â€” coaches: HTTP 404; roster: HTTP 404
+- Oregon State â€” 2023 results: games add up to 4-8-8, official record 4-8-7
+- San Diego State â€” coaches: HTTP 404
 - Utah State â€” 2023: page does not show 2023 games; 2024: page does not show 2024 games; 2025: page does not show 2025 games; 2026: no overall record on page; roster: HTTP 404
 - Washington State â€” coaches: HTTP 404; roster: HTTP 404
 
 ### Southeastern Conference
+- Alabama â€” 2024 results: games add up to 11-6-5, official record 10-6-5
 - Arkansas â€” 2023: page does not show 2023 games; 2024: page does not show 2024 games; 2025: page does not show 2025 games; 2026: page does not show 2026 games
-- Auburn â€” roster: HTTP 404
 - Kentucky â€” 2023: page does not show 2023 games; 2024: page does not show 2024 games; 2025: page does not show 2025 games; 2026: no overall record on page
-- LSU â€” 2026: page does not show 2026 games; roster: HTTP 404
+- LSU â€” 2026: page does not show 2026 games
 - Mississippi State â€” 2023 results: games add up to 13-7-5, official record 12-6-5
-- Missouri â€” roster: HTTP 404
 - Oklahoma â€” coaches: no coaching staff found on page; 2023: page does not show 2023 games; 2024: page does not show 2024 games; 2025: page does not show 2025 games; roster: HTTP 404
 - South Carolina â€” 2023: page does not show 2023 games; 2024: page does not show 2024 games; 2025: page does not show 2025 games; 2026: implausible record Overall 2013-14
-- Tennessee â€” roster: HTTP 404
+- Tennessee â€” roster: HTTP 404; 2023 results: games add up to 9-7-5, official record 9-7-4
 - Texas A&M â€” roster: HTTP 404
 
 ### Southern Conference
@@ -176,23 +171,24 @@
 - Texas Southern â€” 2023 results: games add up to 7-13-2, official record 7-13-1
 
 ### Summit League
+- North Dakota State â€” 2024 results: games add up to 11-6-4, official record 10-5-4
 - Oral Roberts â€” 2023 results: games add up to 11-7-4, official record 8-7-4; 2024 results: games add up to 10-8-5, official record 9-8-5
 - St. Thomas â€” coaches: no coaching staff found on page; 2023: page does not show 2023 games; 2024: page does not show 2024 games; 2025: page does not show 2025 games; roster: HTTP 404
 
 ### Sun Belt Conference
 - Arkansas State â€” 2024 results: games add up to 6-6-6, official record 4-6-6; 2025 results: games add up to 5-7-5, official record 4-7-4
-- Coastal Carolina â€” 2026 results: games add up to 9-8-3, official record 8-8-3
+- Georgia Southern â€” 2025 results: games add up to 3-11-6, official record 2-10-6
 - Louisiana–Monroe â€” 2023 results: games add up to 10-2-8, official record 9-2-8
 - Old Dominion â€” coaches: HTTP 404; roster: HTTP 404
 - South Alabama â€” 2023 results: games add up to 16-2-4, official record 16-1-3
+- Southern Miss â€” 2023 results: games add up to 8-10-3, official record 6-9-3
 
 ### United Athletic Conference
 - Austin Peay â€” 2023 results: games add up to 5-12-5, official record 5-11-5; 2024 results: games add up to 8-6-7, official record 7-6-6; 2025 results: games add up to 1-12-7, official record 0-11-7
-- Little Rock â€” coaches: HTTP 404; roster: HTTP 404
+- Little Rock â€” coaches: HTTP 404
 - North Alabama â€” 2023 results: games add up to 12-5-6, official record 11-5-6
 - Tarleton State â€” coaches: HTTP 404; 2023: page does not show 2023 games; 2024: page does not show 2024 games; 2025: page does not show 2025 games; roster: HTTP 404
 
 ### West Coast Conference
 - San Diego â€” roster: HTTP 200
 - Santa Clara â€” 2023 results: games add up to 15-5-2, official record 14-5-2
-- Seattle â€” roster: HTTP 404
