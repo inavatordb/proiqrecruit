@@ -1,5 +1,5 @@
 program_id,school_name,sport,gender,division,enrollment,acceptance_rate,academic_info,source_url,source_name,source_type,verified,notes
-SLND_EAST_TEXAS_A_AND_M_WSOC,|East Texas A&M,soccer,women,D1,9912,92.2,Average SAT 1076 · ACT midpoint 21 (U.S. Dept. of Education College Scorecard).,https://collegescorecard.ed.gov/school/?224554,"College Scorecard, read 2026-12-06",other,no,
+SLND_EAST_TEXAS_A_AND_M_WSOC,East Texas A&M,soccer,women,D1,9912,92.2,Average SAT 1076 · ACT midpoint 21 (U.S. Dept. of Education College Scorecard).,https://collegescorecard.ed.gov/school/?224554,"College Scorecard, read 2026-12-06",other,no,
 UAC_ABILENE_CHRISTIAN_WSOC,Abilene Christian,soccer,women,D1,3195,66,Average SAT 1194 · ACT midpoint 25 (U.S. Dept. of Education College Scorecard).,https://collegescorecard.ed.gov/school/?222178,"College Scorecard, read 2026-12-06",other,no,
 RMAC_ADAMS_STATE_UNIVERSITY_WSOC,Adams State University,soccer,women,D2,1250,,ACT midpoint 21 (U.S. Dept. of Education College Scorecard).,https://collegescorecard.ed.gov/school/?126182,"College Scorecard, read 2026-12-06",other,no,
 NEC_ADELPHI_UNIVERSITY_WSOC,Adelphi University,soccer,women,D2,5276,65.9,Average SAT 1219 · ACT midpoint 26 (U.S. Dept. of Education College Scorecard).,https://collegescorecard.ed.gov/school/?188429,"College Scorecard, read 2026-12-06",other,no,

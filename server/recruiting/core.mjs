@@ -277,7 +277,8 @@ const CODE_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{2,59}$/;
 export const NORMALIZERS = {
   programs(row, ctx) {
     const errors = []; const warnings = [];
-    const name = str(row.school_name || row.school || row.institution, 160);
+    // Strip stray leading punctuation left by scraped/pasted sources (e.g. "|East Texas A&M").
+    const name = str(row.school_name || row.school || row.institution, 160).replace(/^[^\p{L}\p{N}(]+/u, '').trim();
     const sport = resolveSport(row.sport, row.gender);
     const division = str(row.division || row.ncaa_division, 10).toUpperCase().replace(/^NCAA\s*/, '').replace(/^DIVISION\s*/, '').replace(/^III$/, 'D3').replace(/^II$/, 'D2').replace(/^I$/, 'D1');
     const divKey = /^D?[123]$/.test(division) ? `D${division.replace('D', '')}` : division;
