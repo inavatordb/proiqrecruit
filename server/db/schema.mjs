@@ -19,6 +19,8 @@ export const ENTITIES = [
   { entity: '_AuthToken', table: 'auth_tokens', cols: [['user_id', 'user_id']] },
   { entity: 'ProgramCoach', table: 'coaches', cols: [['program_id', 'program_id'], ['role', 'role'], ['verification_status', 'verification_status']] },
   { entity: 'ProgramSeason', table: 'program_seasons', cols: [['program_id', 'program_id'], ['season', 'season'], ['verification_status', 'verification_status']] },
+  { entity: 'ProgramRoster', table: 'program_rosters', cols: [['program_id', 'program_id'], ['season', 'season'], ['verification_status', 'verification_status']] },
+  { entity: 'ProgramSchedule', table: 'program_schedules', cols: [['program_id', 'program_id'], ['season', 'season'], ['verification_status', 'verification_status']] },
   { entity: 'ProgramRanking', table: 'program_rankings', cols: [['program_id', 'program_id'], ['season', 'season'], ['organization', 'organization'], ['ranking_type', 'ranking_type'], ['rank_value', 'rank'], ['verification_status', 'verification_status']] },
   { entity: 'ProgramCamp', table: 'camps', cols: [['program_id', 'program_id'], ['camp_date', 'camp_date'], ['year', 'year'], ['verification_status', 'verification_status']] },
   { entity: 'IDCampAppearance', table: 'id_camp_appearances', cols: [['program_id', 'program_id'], ['event_date', 'event_date'], ['year', 'year'], ['verification_status', 'verification_status']] },

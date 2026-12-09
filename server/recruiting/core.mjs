@@ -57,7 +57,7 @@ export const CONTACT_METHODS = ['email', 'phone', 'text', 'in_person', 'camp', '
 export const PROFILE_PRIVACY = ['private', 'unlisted', 'public'];
 
 export const PRIVATE_ENTITIES = ['RecruitPlayerProfile', 'RecruitTarget', 'RecruitNote', 'RecruitContact', 'RecruitActivity', 'RecruitCampTrack', 'RecruitHighlight', 'RecruitLetterTemplate', 'RecruitOutreachDraft'];
-export const CATALOG_ENTITIES = ['CollegeProgram', 'ProgramCoach', 'ProgramSeason', 'ProgramRanking', 'ProgramCamp', 'IDCampAppearance', 'ProgramConferenceHistory', 'DataSource', 'RecruitImport'];
+export const CATALOG_ENTITIES = ['CollegeProgram', 'ProgramCoach', 'ProgramSeason', 'ProgramRanking', 'ProgramCamp', 'IDCampAppearance', 'ProgramConferenceHistory', 'DataSource', 'RecruitImport', 'ProgramRoster', 'ProgramSchedule'];
 export const RECRUITING_ENTITIES = new Set([...PRIVATE_ENTITIES, ...CATALOG_ENTITIES]);
 
 export const KINDS = {
@@ -136,6 +136,8 @@ export function safeUrl(v) {
 }
 export const toBool = (v) => (typeof v === 'boolean' ? v : /^(1|true|yes|y|x)$/i.test(String(v ?? '').trim()));
 export const toInt = (v) => { const n = parseInt(String(v ?? '').trim(), 10); return Number.isFinite(n) ? n : null; };
+/** A plain number from a CSV cell ("" -> null). */
+export const num = (v) => { if (v === '' || v == null) return null; const n = Number(String(v).replace(/[$,%\s]/g, '')); return Number.isFinite(n) ? n : null; };
 export function toList(v) {
   if (Array.isArray(v)) return v.map((x) => str(x, 200)).filter(Boolean);
   return String(v ?? '').split(/[;|]/).map((x) => str(x, 200)).filter(Boolean);
@@ -202,7 +204,8 @@ export const programIdFor = (sport, slug) => `prg_${sport}_${slug}`;
 
 export function coachRole(title) {
   const t = String(title ?? '').toLowerCase();
-  if (/associate head|assoc\.? head/.test(t)) return 'associate_head';
+  if (/\b(former|emerit|retired)/.test(t)) return 'other'; // "Former Head Coach (1979-2024)", "Head Coach Emeritus"
+  if (/\bass?o[a-z]{0,4}ate head|\bassoc\.? head/.test(t)) return 'associate_head'; // also the "Assosicate" typo seen on a staff page
   if (/recruit/.test(t)) return 'recruiting_coordinator';
   if (/goalkeeper|goalie|\bgk\b/.test(t)) return 'goalkeeper';
   if (/volunteer/.test(t)) return 'volunteer';
@@ -329,6 +332,16 @@ export const NORMALIZERS = {
       logo_url: safeUrl(row.logo_url),
       description: text(row.program_description || row.description, 4000),
       active: row.active === '' || row.active == null ? true : toBool(row.active),
+      // Cost & campus (College Scorecard). Money in whole dollars, rates in percent.
+      tuition_in_state: num(row.tuition_in_state), tuition_out_of_state: num(row.tuition_out_of_state),
+      cost_of_attendance: num(row.cost_of_attendance), room_board_on_campus: num(row.room_board_on_campus),
+      books_supplies: num(row.books_supplies), avg_net_price: num(row.avg_net_price),
+      graduation_rate: num(row.graduation_rate), retention_rate: num(row.retention_rate), student_faculty_ratio: num(row.student_faculty_ratio),
+      locale: str(row.locale, 40), campus_setting: str(row.campus_setting, 80),
+      religious_affiliated: row.religious_affiliated === '' || row.religious_affiliated == null ? undefined : toBool(row.religious_affiliated),
+      hbcu: row.hbcu === '' || row.hbcu == null ? undefined : toBool(row.hbcu),
+      top_fields: toList(row.top_fields),
+      athletics_academics_url: safeUrl(row.athletics_academics_url),
     };
     if (record.program_code) {
       const owner = ctx.codeOwner(record.program_code, record.id);
@@ -537,7 +550,8 @@ const EXTRA_COLUMNS = ['verification_status', 'source_name', 'school_name', 'off
   'active', 'academic_info', 'academic_programs', 'gpa_expectation', 'enrollment', 'acceptance_rate', 'public_private', 'school_type', 'logo_url', 'admissions_url',
   'schedule_url', 'roster_url', 'bio_url', 'years_at_program', 'previous_schools', 'conference', 'conference_record', 'conference_champion', 'regular_season_finish',
   'postseason_result', 'week', 'description', 'gender', 'contact_email', 'contact_phone', 'ncaa_tournament_appearance', 'ncaa_tournament_round', 'camp_date',
-  'official_camp_url', 'graduation_years', 'event_organization', 'advertised_school', 'advertised_coach', 'end_date', 'rank', 'name', 'date'];
+  'official_camp_url', 'graduation_years', 'tuition_in_state', 'tuition_out_of_state', 'cost_of_attendance', 'room_board_on_campus', 'books_supplies', 'avg_net_price',
+  'graduation_rate', 'retention_rate', 'student_faculty_ratio', 'locale', 'campus_setting', 'religious_affiliated', 'hbcu', 'top_fields', 'athletics_academics_url', 'event_organization', 'advertised_school', 'advertised_coach', 'end_date', 'rank', 'name', 'date'];
 
 export function checkColumns(kind, header) {
   const have = new Set(header);

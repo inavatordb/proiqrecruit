@@ -5,12 +5,16 @@
  *
  * seasons-crawl.csv  completed seasons read from the team's own schedule page (Verified, source = that page)
  * coaches-crawl.csv  the staff page as printed (Verified, source = that page); emails/phones only if printed there
- * programs-crawl.csv official camps-page link (after a HEAD/GET check) and the working soccer page; Needs Review
+ * programs-crawl.csv official camps-page link (after a HEAD/GET check) and the athletics academic-support page; Needs Review
+ * rosters-crawl.json the current official roster (players as printed) per program
+ * schedules-crawl.json game results per season from the official schedule page, kept only when the games add up to the
+ *                    official season record (or no record is on file and the page is not a copy of another season's page)
  * The season in progress (current calendar year) is skipped: a partial record is not a season result.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gamesMatchRecord } from '../recruiting/teamData.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CACHE = path.join(root, 'data', 'import', 'crawl', 'cache');
@@ -51,7 +55,8 @@ const caches = files.map((f) => JSON.parse(fs.readFileSync(path.join(CACHE, f), 
 
 const seasons = [['program_id', 'school_name', 'season', 'wins', 'losses', 'ties', 'conference_wins', 'conference_losses', 'conference_ties', 'conference', 'source_url', 'source_name', 'source_type', 'verified', 'last_verified_at', 'notes']];
 const coaches = [['program_id', 'school_name', 'first_name', 'last_name', 'title', 'email', 'phone', 'profile_url', 'source_url', 'source_name', 'source_type', 'verified', 'last_verified_at', 'notes']];
-const programs = [['program_id', 'school_name', 'sport', 'gender', 'division', 'camps_url', 'source_url', 'source_name', 'source_type', 'verified', 'notes']];
+const programs = [['program_id', 'school_name', 'sport', 'gender', 'division', 'camps_url', 'athletics_academics_url', 'source_url', 'source_name', 'source_type', 'verified', 'notes']];
+const rosters = []; const schedules = []; const rosterStats = { ok: 0, failed: 0 }; const gameStats = { ok: 0, mismatch: 0, duplicate: 0, failed: 0 };
 const stats = new Map();
 const stat = (c) => { const k = c.conference || 'Unknown'; if (!stats.has(k)) stats.set(k, { n: 0, coaches: 0, seasons: 0, seasonsPossible: 0, camps: 0, failed: [] }); return stats.get(k); };
 
@@ -83,9 +88,43 @@ for (const c of caches.sort((a, b) => (a.conference || '').localeCompare(b.confe
     seasons.push([c.program_id, c.school_name, y, o.wins, o.losses, o.ties, k?.wins ?? '', k?.losses ?? '', k?.ties ?? '', '', s.url, `Official ${y} schedule/results page, read ${dayOf(s.read_at, c)}`, 'official_university', 'yes', dayOf(s.read_at, c), live ? `Record as of ${dayOf(s.read_at, c)}; postseason games after that date are not included.` : '']);
   }
   st.seasons += got; st.seasonsPossible += need;
+
+  // Roster: the page's own season when printed, else the season being (or just) played when it was read.
+  if (c.roster?.ok) {
+    const readDay = dayOf(c.roster.read_at, c); const readYear = Number(readDay.slice(0, 4));
+    const fallSeason = Number(readDay.slice(5, 7)) >= 7 ? readYear : readYear - 1;
+    rosters.push({ program_id: c.program_id, school_name: c.school_name, season: c.roster.season || fallSeason, season_on_page: !!c.roster.season, source_url: c.roster.url, read_at: readDay, players: c.roster.players });
+    rosterStats.ok++;
+  } else if (c.roster) { rosterStats.failed++; why.push(`roster: ${c.roster.reason || 'not read'}`); }
+
+  // Game results: only seasons whose games are demonstrably that season.
+  const sig = (g) => (g.games || []).filter((x) => x.result).map((x) => `${x.date}|${x.opponent}|${x.gf}-${x.ga}`).join(';');
+  const gameYears = Object.entries(c.games || {}).filter(([, g]) => g?.ok);
+  for (const [y, g] of Object.entries(c.games || {})) {
+    if (!g?.ok) { gameStats.failed++; continue; }
+    // Sidearm's /schedule/text/ view has served other schools' and other seasons' games: never trust it.
+    if (/\/schedule\/text\b/.test(g.url || '')) { gameStats.failed++; continue; }
+    const official = c.seasons?.[y]?.ok ? c.seasons[y].overall : null;
+    const r = g.record;
+    const check = official ? gamesMatchRecord(g.games, official, dayOf(c.seasons[y].read_at, c)) : null;
+    const same = !!check;
+    if (official && !same) { gameStats.mismatch++; why.push(`${y} results: games add up to ${r.wins}-${r.losses}-${r.ties}, official record ${official.wins}-${official.losses}-${official.ties}`); continue; }
+    // The season record was read before later games (e.g. the NCAA tournament): the newer results page has the fuller record.
+    if (check === 'through_record_date') {
+      const row = seasons.find((s) => s[0] === c.program_id && String(s[2]) === String(y));
+      if (row) { row[3] = r.wins; row[4] = r.losses; row[5] = r.ties; row[10] = g.url; row[11] = `Official ${y} schedule/results page, read ${dayOf(g.read_at, c)}`; row[14] = dayOf(g.read_at, c); row[15] = `Record as of ${dayOf(g.read_at, c)}, from the game results on the official schedule page.`; }
+    }
+    if (!official && gameYears.some(([y2, g2]) => y2 !== y && sig(g2) === sig(g))) { gameStats.duplicate++; why.push(`${y} results: page repeats another season's games`); continue; }
+    gameStats.ok++;
+    schedules.push({ program_id: c.program_id, school_name: c.school_name, season: Number(y), source_url: g.url, read_at: dayOf(g.read_at, c), record_check: same ? 'matches_official_record' : 'no_official_record', record: r, games: g.games });
+    // A season with no record on file gets one tallied from its official results page (completed seasons only).
+    if (!official && Number(y) < CURRENT_YEAR) {
+      seasons.push([c.program_id, c.school_name, y, r.wins, r.losses, r.ties, '', '', '', '', g.url, `Official ${y} schedule/results page, read ${dayOf(g.read_at, c)}`, 'official_university', 'yes', dayOf(g.read_at, c), 'Record tallied from the game results on the official schedule page.']);
+    }
+  }
   if (c.camps_url) probeQueue.push({ c, st });
   if (why.length) st.failed.push(`${c.school_name} â€” ${why.join('; ')}`);
-  if (c.camps_url) programs.push([c.program_id, c.school_name, 'soccer', 'women', DIVISION, '', c.camps_url, `Official camps link found on team site, read ${today}`, 'official_university', 'no', '']);
+  if (c.camps_url || c.academics_url) programs.push([c.program_id, c.school_name, 'soccer', 'women', DIVISION, '', c.academics_url || '', c.camps_url || c.academics_url, `Official ${c.camps_url ? 'camps link' : 'academics link'} found on team site, read ${today}`, 'official_university', 'no', '']);
 }
 
 // Camps: only an official camps page that actually loads; the individual camps (dates, prices) are not read.
@@ -109,12 +148,16 @@ for (const f of fs.readdirSync(SEEDS).filter((x) => /^programs-.*\.csv$/.test(x)
   if (ci >= 0) for (const l of r) { const m = l.match(/^([^,]+),/); if (m && l.split(',')[ci]) taken.add(m[1]); }
 }
 for (const row of programs.slice(1)) row[5] = campsByProgram.get(row[0]) || '';
-for (let i = programs.length - 1; i > 0; i--) if (!programs[i][5] || taken.has(programs[i][0])) programs.splice(i, 1);
+for (let i = programs.length - 1; i > 0; i--) { if (taken.has(programs[i][0])) programs[i][5] = ''; if (!programs[i][5] && !programs[i][6]) programs.splice(i, 1); }
 // A programs row that adds nothing (no camps link) would only rewrite the soccer page; keep it, the page is verified reachable.
 
 fs.writeFileSync(path.join(SEEDS, `seasons-crawl${SUFFIX}.csv`), seasons.map(line).join('\n') + '\n');
 fs.writeFileSync(path.join(SEEDS, `coaches-crawl${SUFFIX}.csv`), coaches.map(line).join('\n') + '\n');
 fs.writeFileSync(path.join(SEEDS, `programs-crawl${SUFFIX}.csv`), programs.map(line).join('\n') + '\n');
+// One record per line keeps the diffs readable.
+const jsonLines = (a) => `[\n${a.map((x) => JSON.stringify(x)).join(',\n')}\n]\n`;
+if (rosters.length) fs.writeFileSync(path.join(SEEDS, `rosters-crawl${SUFFIX}.json`), jsonLines(rosters));
+if (schedules.length) fs.writeFileSync(path.join(SEEDS, `schedules-crawl${SUFFIX}.json`), jsonLines(schedules));
 
 const md = [`# Official-site crawl â€” coverage report (${today})`, '',
   `${caches.length} ${DIVISION} programs crawled. Coaches and season records were read from each team's own athletics site; nothing was guessed.`,
@@ -125,4 +168,4 @@ md.push('', '## What could not be read', '');
 for (const [k, s] of [...stats].sort()) { if (!s.failed.length) continue; md.push(`### ${k}`, ...s.failed.map((f) => `- ${f}`), ''); }
 fs.mkdirSync(path.join(root, 'data', 'import', 'crawl'), { recursive: true });
 fs.writeFileSync(path.join(root, 'data', 'import', 'crawl', `REPORT${SUFFIX}.md`), md.join('\n'));
-console.log(`seasons ${seasons.length - 1}, coaches ${coaches.length - 1}, programs ${programs.length - 1}, camps links ${campsByProgram.size}`);
+console.log(`seasons ${seasons.length - 1}, coaches ${coaches.length - 1}, programs ${programs.length - 1}, camps links ${campsByProgram.size}, rosters ${JSON.stringify(rosterStats)}, game seasons ${JSON.stringify(gameStats)}`);

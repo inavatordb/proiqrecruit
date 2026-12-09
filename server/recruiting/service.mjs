@@ -14,6 +14,7 @@ import {
   stateDistanceMiles, programIdFor, roundRank, currentYear, isCompletedSeason, isCurrentSeason, normVerification, winPct, SOURCE_TYPES, CAMP_TYPES,
 } from './core.mjs';
 import { createOutreach } from './outreach.mjs';
+import { rosterBreakdown, seasonResults, opponentKeys, conferenceTable, gamesMatchRecord } from './teamData.mjs';
 
 const newId = (p) => `${p}_${crypto.randomBytes(9).toString('hex')}`;
 const today = (d = new Date()) => d.toISOString().slice(0, 10);
@@ -56,6 +57,7 @@ export function createRecruitingService({ loadEntity, persistEntity, now = () =>
       byId: new Map(programs.map((p) => [p.id, p])),
       coaches: group('ProgramCoach'), seasons: group('ProgramSeason'), rankings: group('ProgramRanking'),
       camps: group('ProgramCamp'), idcamps: group('IDCampAppearance'), confhist: group('ProgramConferenceHistory'),
+      rosters: group('ProgramRoster'), schedules: group('ProgramSchedule'),
       byCode: new Map(programs.filter((p) => p.program_code).map((p) => [String(p.program_code).toUpperCase(), p])),
     };
     return cached;
@@ -207,6 +209,7 @@ export function createRecruitingService({ loadEntity, persistEntity, now = () =>
       // data, then Wikipedia-sourced rows, other research, and finally rows read straight from official sites (strongest source).
       .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || tier(a.f) - tier(b.f) || a.f.localeCompare(b.f));
     const loaded = [];
+    const staffPages = new Map(); const staffKeep = new Set(); // official staff pages seen in crawl seeds: program id -> { read, head, n }
     for (const { f, kind } of files) {
       const csv = fs.readFileSync(path.join(seedDir, f), 'utf8');
       if (!csv.trim()) continue;
@@ -228,24 +231,82 @@ export function createRecruitingService({ loadEntity, persistEntity, now = () =>
           continue;
         }
         if (prev && !(item.action === 'update' && prev.origin === 'seed' && prev.verification_status !== 'verified')) continue;
+        // A coach retired because a newer official staff page leaves them off is not revived by an older reading.
+        if (prev?.archived_reason === 'not_on_staff_page' && (item.record.last_verified_at || '') <= (prev.archived_at || '')) continue;
         const rec = finalize(KINDS[kind].entity, item.record, prev, 'seed');
         putRow(KINDS[kind].entity, rec, { quiet: false });
         recordSource(KINDS[kind].entity, rec, { extracted: `Bundled seed ${f}` });
         n++;
       }
       // An official staff page is the whole current staff: older seeded rows for that program that are not on it are no longer current.
+      // Unverified rows go as soon as a page leaves them off. A verified row (nobody has edited it) goes only when the page is a
+      // complete staff list (it names a head coach and at least one other) read AFTER that row was last verified -- so a coach
+      // who has left, e.g. a head coach replaced in the off-season, stops being shown even though an older reading verified them.
       if (kind === 'coaches' && /crawl/.test(f)) {
-        const ctx = importCtx('coaches'); const keep = new Set(plan.items.filter((i) => i.id).map((i) => i.id));
-        const progs = new Set(parseCsvWithHeader(csv).rows.map((r) => ctx.resolveProgram(applyAliases('coaches', r))?.id).filter(Boolean));
-        for (const c of rows('ProgramCoach')) {
-          if (progs.has(c.program_id) && !keep.has(c.id) && c.origin === 'seed' && c.verification_status !== 'verified' && c.verification_status !== 'archived') {
-            putRow('ProgramCoach', { ...c, verification_status: 'archived', data_verified: false, updated_date: now(), notes: 'Not on the official staff page.' }); n++;
-          }
+        for (const i of plan.items) {
+          if (!i.record) continue;
+          staffKeep.add(i.id);
+          const pg = staffPages.get(i.record.program_id) || { read: '', head: false, n: 0 };
+          pg.read = [pg.read, i.record.last_verified_at || ''].sort().pop(); pg.head ||= i.record.role === 'head'; pg.n++;
+          staffPages.set(i.record.program_id, pg);
         }
       }
       if (n) loaded.push({ file: f, written: n });
     }
+    // Once every coach file is in: retire seeded coaches that the newest official staff page no longer lists.
+    let retired = 0;
+    for (const c of rows('ProgramCoach')) {
+      const pg = staffPages.get(c.program_id);
+      if (!pg || staffKeep.has(c.id) || c.origin !== 'seed' || c.verification_status === 'archived') continue;
+      const stale = c.verification_status !== 'verified' || (pg.head && pg.n >= 2 && pg.read && (c.last_verified_at || '') < pg.read);
+      if (!stale) continue;
+      putRow('ProgramCoach', { ...c, verification_status: 'archived', data_verified: false, active: false, updated_date: now(), archived_reason: 'not_on_staff_page', archived_at: pg.read || today(), notes: `Not on the official staff page read ${pg.read || today()}.` });
+      retired++;
+    }
+    if (retired) loaded.push({ file: 'official staff pages', written: retired });
+    const jsonWritten = loadJsonSeeds();
+    for (const x of jsonWritten) loaded.push(x);
     return { loaded };
+  }
+
+  /**
+   * Bundled roster / results seeds (rosters-*.json, schedules-*.json from build-crawl-seeds). One record per program per season.
+   * A record someone edited in the admin (origin no longer 'seed') is left alone; an unchanged seed record is not rewritten.
+   */
+  function loadJsonSeeds() {
+    const out = [];
+    const idx = index();
+    for (const [prefix, entity, tag] of [['rosters', 'ProgramRoster', 'ros'], ['schedules', 'ProgramSchedule', 'sch']]) {
+      for (const f of fs.readdirSync(seedDir).filter((x) => x.startsWith(`${prefix}-`) && x.endsWith('.json')).sort()) {
+        let list;
+        try { list = JSON.parse(fs.readFileSync(path.join(seedDir, f), 'utf8')); } catch (e) { console.error(`[recruiting] seed ${f} skipped: ${e.message}`); continue; }
+        let n = 0;
+        for (const r of list) {
+          const p = idx.byId.get(r.program_id) || idx.byCode.get(String(r.program_id || '').toUpperCase());
+          const season = toInt(r.season);
+          if (!p || !season) continue;
+          const id = `${tag}_${shortHash(p.id)}_${season}`;
+          const prev = getRow(entity, id);
+          if (prev && prev.origin !== 'seed') continue;
+          const body = entity === 'ProgramRoster'
+            ? { season_on_page: r.season_on_page !== false, players: Array.isArray(r.players) ? r.players : [] }
+            : { record_check: str(r.record_check, 40), record: r.record || null, games: Array.isArray(r.games) ? r.games : [] };
+          const day = toDate(r.read_at) || '';
+          const rec = {
+            id, program_id: p.id, sport: p.sport, season, ...body,
+            source_url: safeUrl(r.source_url), source_name: `Official ${entity === 'ProgramRoster' ? 'roster' : `${season} schedule/results`} page, read ${day}`,
+            source_type: 'official_university', verification_status: 'verified', data_verified: true, last_verified_at: day, read_at: day,
+          };
+          const hash = shortHash(JSON.stringify(rec));
+          if (prev && prev.seed_hash === hash) continue;
+          putRow(entity, { ...rec, seed_hash: hash, origin: 'seed', created_date: prev?.created_date || now(), updated_date: now() });
+          if (entity === 'ProgramRoster') recordSource(entity, rec, { extracted: 'Roster (players, positions, class years)' });
+          n++;
+        }
+        if (n) out.push({ file: f, written: n });
+      }
+    }
+    return out;
   }
 
   /* ----------------------------- program summaries ---------------------------- */
@@ -377,6 +438,21 @@ export function createRecruitingService({ loadEntity, persistEntity, now = () =>
     }));
   }
 
+  /** Other programs whose official staff page also lists this person as head coach (e.g. one school hasn't updated after a move). */
+  function otherHeadPrograms(idx, coach) {
+    if (!idx.headsByName) {
+      idx.headsByName = new Map();
+      for (const [pid, list] of idx.coaches) for (const c of list) {
+        if (c.role !== 'head' || c.verification_status === 'archived' || c.active === false) continue;
+        const k = slugify(`${c.first_name} ${c.last_name}`);
+        if (!idx.headsByName.has(k)) idx.headsByName.set(k, []);
+        idx.headsByName.get(k).push(pid);
+      }
+    }
+    return (idx.headsByName.get(slugify(`${coach.first_name} ${coach.last_name}`)) || []).filter((pid) => pid !== coach.program_id)
+      .map((pid) => idx.byId.get(pid)).filter((o) => o && o.active !== false).map((o) => ({ school_name: o.school_name, slug: o.slug }));
+  }
+
   function detail(slug, { sport = DEFAULT_SPORT, admin = false } = {}) {
     const idx = index();
     const p = idx.bySlug.get(`${sport}:${slug}`);
@@ -384,7 +460,7 @@ export function createRecruitingService({ loadEntity, persistEntity, now = () =>
     const hide = (r) => admin || r.verification_status !== 'archived';
     const coaches = (idx.coaches.get(p.id) || []).filter((c) => hide(c) && (admin || c.active !== false))
       .sort((a, b) => COACH_ROLE_ORDER.indexOf(a.role) - COACH_ROLE_ORDER.indexOf(b.role) || a.last_name.localeCompare(b.last_name))
-      .map((c) => ({ ...c, role_label: COACH_ROLE_LABEL[c.role] || 'Staff', email_listed: !!c.email }));
+      .map((c) => ({ ...c, role_label: COACH_ROLE_LABEL[c.role] || 'Staff', email_listed: !!c.email, also_head_at: c.role === 'head' ? otherHeadPrograms(idx, c) : [] }));
     const history = (idx.confhist.get(p.id) || []).filter(hide)
       .sort((a, b) => (b.start_season ?? 0) - (a.start_season ?? 0) || (b.end_season ?? 9999) - (a.end_season ?? 9999));
     // Conference in a given season comes from history (never assumed from today's conference) -- except the current season.
@@ -398,6 +474,38 @@ export function createRecruitingService({ loadEntity, persistEntity, now = () =>
     const year = currentYear();
     const camps = (idx.camps.get(p.id) || []).filter(hide).sort((a, b) => a.camp_date.localeCompare(b.camp_date)).map((c) => ({ ...c, upcoming: (c.end_date || c.camp_date) >= today() }));
     const ids = (idx.idcamps.get(p.id) || []).filter(hide).sort((a, b) => b.event_date.localeCompare(a.event_date)).map((e) => ({ ...e, upcoming: e.event_date >= today() }));
+    // Roster (newest season on file) and results. Results are shown only when the games agree with the season record on file.
+    const rosterRow = (idx.rosters.get(p.id) || []).filter(hide).sort((a, b) => b.season - a.season)[0];
+    const roster = rosterRow ? rosterBreakdown({ ...rosterRow, source_url: rosterRow.source_url, read_at: rosterRow.read_at }) : null;
+    const seasonByYear = new Map(seasons.map((s) => [s.season, s]));
+    const opponentInfo = (name, season) => {
+      for (const k of opponentKeys(name)) {
+        const op = idx.byName.get(`${p.sport}:${k}`) || idx.bySlug.get(`${p.sport}:${k}`);
+        if (op && op.id !== p.id) {
+          const s = (idx.seasons.get(op.id) || []).find((x) => x.season === season);
+          return { program: op, ncaa: s?.ncaa_tournament_appearance === true };
+        }
+      }
+      return null;
+    };
+    const results = (idx.schedules.get(p.id) || []).filter(hide).sort((a, b) => b.season - a.season).map((sc) => {
+      const s = seasonByYear.get(sc.season);
+      const check = s && s.wins != null ? gamesMatchRecord(sc.games, s, s.last_verified_at) : null;
+      if (check === false) return null;
+      return { ...seasonResults(sc, opponentInfo), record_check: check ? 'matches_official_record' : sc.record_check };
+    }).filter(Boolean);
+    // Conference table for the newest completed season, from every member's official conference record.
+    const tableSeason = recentCompleted[0];
+    let standings = null;
+    if (tableSeason && p.conference) {
+      const members = idx.programs.filter((o) => o.conference === p.conference && o.sport === p.sport && o.active !== false);
+      const entries = members.map((o) => {
+        const s = (idx.seasons.get(o.id) || []).find((x) => x.season === tableSeason && x.verification_status !== 'archived');
+        return s ? { program_id: o.id, slug: o.slug, school_name: o.school_name, conference_wins: s.conference_wins, conference_losses: s.conference_losses, conference_ties: s.conference_ties, record: fmtRecord(s), is_this: o.id === p.id } : null;
+      }).filter(Boolean);
+      const table = conferenceTable(entries);
+      if (table.length >= 3 && table.some((r) => r.is_this)) standings = { season: tableSeason, conference: p.conference, members: members.length, rows: table };
+    }
     const sources = rows('DataSource').filter((s) => s.program_id === p.id);
     const publicSources = [...new Map(sources.map((s) => [s.source_url, { source_url: s.source_url, source_name: s.source_name, source_type: s.source_type, last_verified_at: s.last_verified_at }])).values()];
     return {
@@ -411,6 +519,7 @@ export function createRecruitingService({ loadEntity, persistEntity, now = () =>
       rankings: rankingHistory(idx.rankings.get(p.id) || []),
       camps: { current_year: year, previous_year: year - 1, current: camps.filter((c) => c.year === year), previous: camps.filter((c) => c.year === year - 1) },
       id_appearances: { upcoming: ids.filter((e) => e.upcoming).reverse(), recent: ids.filter((e) => !e.upcoming) },
+      roster, results, standings,
       sources: admin ? sources.sort((a, b) => (b.updated_date || '').localeCompare(a.updated_date || '')) : publicSources,
     };
   }

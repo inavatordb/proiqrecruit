@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams, useLocation, useNavigate } from 'react-router-dom';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { ExternalLink, MapPin, GraduationCap, Trophy, Users, Link2, Scale, ShieldCheck, Pencil, Mail } from 'lucide-react';
+import { MapPin, Trophy, Users, Link2, Scale, ShieldCheck, Pencil, Mail } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import ContactCoach from '../ContactCoach';
 import { useProgram } from '../api';
@@ -9,8 +8,9 @@ import { fmtDateLong } from '../api';
 import { C, Chip, DivisionChip, Section, Stat, Loading, ErrorBox, VerificationBadge, SaveButton, ShareButton, SchoolAvatar, CoachEmail, ExtLink, Btn, Empty } from '../ui';
 import { CampRow, ExternalEventRow } from './CampsPage';
 import Workspace from './Workspace';
+import { RosterSection, PerformanceSection, CampusSection } from './SchoolSections';
 
-const SECTIONS = [['snapshot', 'Snapshot'], ['staff', 'Coaches'], ['performance', 'Results'], ['rankings', 'Rankings'], ['camps', 'Camps'], ['academics', 'Academics'], ['links', 'Links']];
+const SECTIONS = [['snapshot', 'Snapshot'], ['staff', 'Coaches'], ['roster', 'Roster'], ['performance', 'Performance'], ['rankings', 'Rankings'], ['camps', 'Camps'], ['academics', 'Academics & campus'], ['links', 'Links']];
 
 /** Everyone sees whether a record has been checked: "Verified", or a plain "Unverified" until an admin signs it off. */
 function Trust({ status, admin }) {
@@ -45,7 +45,6 @@ export default function SchoolPage() {
     ['Assistant Coaches', coaches.filter((c) => ['associate_head', 'assistant', 'goalkeeper'].includes(c.role))],
     ['Recruiting & Support Staff', coaches.filter((c) => ['recruiting_coordinator', 'director_ops', 'volunteer', 'other'].includes(c.role))],
   ].filter(([, l]) => l.length);
-  const chart = [...recent].reverse().map((s) => ({ season: String(s.season), Wins: s.wins ?? 0, Ties: s.ties ?? 0, Losses: s.losses ?? 0 }));
   const ncaaSeasons = seasons.filter((s) => s.ncaa_tournament_appearance === true);
   const target = workspace?.target;
   const places = `${p.city ? `${p.city}, ` : ''}${p.state_name || p.state}`;
@@ -134,6 +133,7 @@ export default function SchoolPage() {
                     <div><div className="font-black text-white text-lg leading-tight">{c.first_name} {c.last_name}</div><div className="text-sm text-red-300">{c.title || c.role_label}</div></div>
                     <Trust status={c.verification_status} admin={viewer.is_admin} />
                   </div>
+                  {c.also_head_at?.length > 0 && <div className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-2.5 py-1.5 text-xs text-amber-100">{c.also_head_at.map((o, i) => <span key={o.slug}>{i ? ', ' : ''}<Link to={`/schools/${o.slug}`} className="underline">{o.school_name}</Link></span>)}'s official site also lists {c.first_name} {c.last_name} as head coach, so one of the two pages may be out of date. Confirm with the school before writing.</div>}
                   <CoachEmail email={c.email} />
                   {c.phone && <div className="text-sm text-slate-300"><a href={`tel:${c.phone}`} className="hover:underline">{c.phone}</a></div>}
                   <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
@@ -148,51 +148,9 @@ export default function SchoolPage() {
         )) : <Empty title="Staff not listed yet">We haven't added this program's coaching staff. {p.team_website ? <>Check the <ExtLink href={p.team_website}>official team page</ExtLink>.</> : ''}</Empty>}
       </Section>
 
-      <Section title="Recent performance" id="performance">
-        {data.current_season && (
-          <div className={`${C.card} p-4 border-sky-300/30 flex items-center justify-between gap-4`}>
-            <div><div className="text-sm font-bold text-sky-200 flex items-center gap-2">{data.current_season.season}<Chip tone="sky">Current season · in progress</Chip></div><div className="text-2xl font-black">{data.current_season.record || '—'}</div></div>
-            <div className="text-sm text-slate-300 text-right">{data.current_season.conference_that_season && <div>{data.current_season.conference_that_season}</div>}{data.current_season.conference_record && <div>Conference: {data.current_season.conference_record}</div>}</div>
-          </div>
-        )}
-        {recent.length ? (
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-3">
-            <div className="grid gap-3">
-              {recent.map((s) => (
-                <div key={s.id} className={`${C.card} p-4 flex items-start justify-between gap-4`}>
-                  <div>
-                    <div className="text-sm font-bold text-red-400 flex items-center gap-2">{s.season}<Trust status={s.verification_status} admin={viewer.is_admin} /></div>
-                    <div className="text-3xl font-black">{s.record || '—'}</div>
-                    {s.season >= new Date().getFullYear() && s.last_verified_at && <div className="text-xs text-slate-400">As of {s.last_verified_at}</div>}
-                  </div>
-                  <div className="text-sm text-slate-300 space-y-1 text-right">
-                    {s.conference_that_season && s.conference_that_season !== p.conference && <div className="text-slate-400">Then in the {s.conference_that_season}</div>}
-                    {s.conference_record && <div>Conference: {s.conference_record}</div>}
-                    {s.conference_champion && <div className="text-red-400 font-semibold">Conference Champion</div>}
-                    {!s.conference_champion && s.conference_finish && <div>Conference finish: {s.conference_finish}</div>}
-                    {s.conference_tournament_result && <div>Conf. tournament: {s.conference_tournament_result}</div>}
-                    {ncaaLine(s) && <div className={s.ncaa_tournament_appearance ? 'text-red-300 font-semibold' : 'text-slate-500'}>{ncaaLine(s)}</div>}
-                    {s.goals_for != null && <div className="text-slate-400">GF {s.goals_for} · GA {s.goals_against ?? '—'}</div>}
-                    {s.source_url && <ExtLink href={s.source_url} className="text-xs inline-flex items-center gap-1">Source <ExternalLink className="w-3 h-3" /></ExtLink>}
-                  </div>
-                </div>
-              ))}
-            </div>
-            {chart.some((c) => c.Wins + c.Losses + c.Ties) && (
-              <div className={`${C.card} p-3 h-64`}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chart} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-                    <CartesianGrid stroke="rgba(255,255,255,0.08)" vertical={false} />
-                    <XAxis dataKey="season" stroke="#94a3b8" fontSize={12} /><YAxis stroke="#94a3b8" fontSize={12} allowDecimals={false} />
-                    <Tooltip contentStyle={{ background: '#0b1426', border: '1px solid rgba(255,255,255,.15)', borderRadius: 12, color: '#fff' }} />
-                    <Bar dataKey="Wins" stackId="a" fill="#bef264" /><Bar dataKey="Ties" stackId="a" fill="#7dd3fc" /><Bar dataKey="Losses" stackId="a" fill="#f87171" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </div>
-        ) : <Empty title="Season records not on file yet">We're still adding results for this program. Check the {p.team_website || p.athletics_website ? <ExtLink href={p.team_website || p.athletics_website}>official site</ExtLink> : 'program website'} for current results.</Empty>}
-      </Section>
+      <RosterSection roster={data.roster} program={p} />
+
+      <PerformanceSection data={data} Trust={Trust} admin={viewer.is_admin} ncaaLine={ncaaLine} />
 
       <Section title="National rankings" id="rankings">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -239,28 +197,7 @@ export default function SchoolPage() {
         </div>
       </Section>
 
-      <Section title="Academics & location" id="academics">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div className={`${C.card} p-4 space-y-2`}>
-            <div className="flex items-center gap-2 font-black"><GraduationCap className="w-5 h-5 text-red-400" />Academics</div>
-            <div className="grid grid-cols-2 gap-2 text-sm">
-              <div className="text-slate-400">Type</div><div>{[p.public_private, p.school_type].filter(Boolean).join(' · ') || '—'}</div>
-              <div className="text-slate-400">Enrollment</div><div>{p.enrollment ? p.enrollment.toLocaleString() : '—'}</div>
-              <div className="text-slate-400">Typical GPA</div><div>{p.gpa_expectation || '—'}</div>
-              <div className="text-slate-400">Acceptance rate</div><div>{p.acceptance_rate != null ? `${p.acceptance_rate}%` : '—'}</div>
-            </div>
-            {p.academic_programs?.length > 0 && <div className="flex flex-wrap gap-1.5 pt-1">{p.academic_programs.slice(0, 20).map((m) => <Chip key={m}>{m}</Chip>)}</div>}
-            {p.academic_info ? <p className="text-sm text-slate-300">{p.academic_info}</p> : <p className="text-xs text-slate-500">Detailed academic information hasn't been added yet.</p>}
-            {p.admissions_url && <ExtLink href={p.admissions_url} className="text-sm">Admissions information →</ExtLink>}
-          </div>
-          <div className={`${C.card} p-4 space-y-2`}>
-            <div className="flex items-center gap-2 font-black"><MapPin className="w-5 h-5 text-red-400" />Location</div>
-            <div className="text-lg font-bold">{places || '—'}</div>
-            <div className="text-sm text-slate-400">{p.region}</div>
-            <a className="text-sm text-red-400 font-semibold" target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/search/${encodeURIComponent(`${p.official_school_name} ${places}`)}`}>Open in Maps →</a>
-          </div>
-        </div>
-      </Section>
+      <CampusSection program={p} places={places} />
 
       <Section title="Official links" id="links">
         <div className="flex flex-wrap gap-2">

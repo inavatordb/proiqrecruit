@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRecruitingService } from '../recruiting/service.mjs';
-import { decode, strip, parseCoaches, parseSeason, findCampsLink, findSoccerLink } from './athleticsParse.mjs';
+import { decode, strip, parseCoaches, parseSeason, findCampsLink, findSoccerLink, parseRoster, parseGames, findAcademicsLink } from './athleticsParse.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CACHE = path.join(root, 'data', 'import', 'crawl', 'cache');
@@ -26,6 +26,10 @@ const DIVISION = opt('division', 'D1'); const CONF = opt('conf', ''); const LIMI
 const YEARS = opt('years', '2023,2024,2025,2026').split(',').map(Number); const FORCE = args.includes('--force');
 const REFRESH = new Set(String(opt('refresh', '')).split(',').filter(Boolean).map(Number));
 const CONCURRENCY = Number(opt('concurrency', 6));
+// --parts coaches,roster,games,links : re-read only these (always fresh). Never use Sidearm's /schedule/text/ view:
+// it was seen serving another school's or another season's games (2026-12-09). Without --parts the original coaches+seasons crawl runs.
+const PARTS = new Set(String(opt('parts', '')).split(',').filter(Boolean));
+const GAME_YEARS = opt('game-years', '2022,2023,2024,2025,2026').split(',').map(Number);
 const UA = 'Mozilla/5.0 (compatible; ProIQRecruitBot/1.0; +https://recruit-ousc.onrender.com)';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -79,7 +83,7 @@ async function findHome(p, out) {
 async function crawlOne(p) {
   const file = cacheFile(p);
   const out = fs.existsSync(file) && !FORCE ? JSON.parse(fs.readFileSync(file, 'utf8')) : { program_id: p.program_code || p.id, school_name: p.school_name, conference: p.conference, seasons: {}, coaches: null, camps_url: '' };
-  const needWork = FORCE || [...REFRESH].some((y) => YEARS.includes(y)) || !out.coaches?.ok || YEARS.some((y) => !out.seasons[y]?.ok && out.seasons[y]?.status !== 404);
+  const needWork = PARTS.size > 0 || FORCE || [...REFRESH].some((y) => YEARS.includes(y)) || !out.coaches?.ok || YEARS.some((y) => !out.seasons[y]?.ok && out.seasons[y]?.status !== 404);
   if (!needWork) return out;
   const save = () => { out.division = DIVISION; out.fetched_at = new Date().toISOString(); fs.writeFileSync(file, JSON.stringify(out)); return out; };
 
@@ -88,6 +92,8 @@ async function crawlOne(p) {
   const base = home.url.replace(/[?#].*$/, '').replace(/\/$/, '');
   out.base = base;
   if (!out.camps_url) out.camps_url = findCampsLink(home.html, home.url);
+
+  if (PARTS.size) return crawlParts(p, out, home, base, save);
 
   // Coaches: the platform's staff page (Sidearm: /coaches, WMT: /roster).
   if (!out.coaches?.ok || FORCE) {
@@ -119,6 +125,54 @@ async function crawlOne(p) {
     }
     // A failed refresh keeps the earlier good reading (with its own read date) rather than erasing it.
     out.seasons[y] = last?.ok || !out.seasons[y]?.ok ? { ...last, read_at: new Date().toISOString() } : { ...out.seasons[y], refresh_failed: last?.reason || 'failed' };
+  }
+  return save();
+}
+
+/** --parts mode: fresh staff, roster, game results and the athletics academics link. Failures are recorded with a reason. */
+async function crawlParts(p, out, home, base, save) {
+  const at = () => new Date().toISOString();
+  if (PARTS.has('coaches')) {
+    let best = null;
+    for (const suffix of ['/coaches', '/roster', '/roster/coaches']) {
+      const r = await polite(`${base}${suffix}`);
+      const rows = r.html ? parseCoaches(r.html) : [];
+      if (rows.length) { best = { url: r.url, status: r.status, ok: true, rows, reason: '' }; break; }
+      best = best || { url: r.url, status: r.status, ok: false, rows: [], reason: r.err || (r.html ? 'no coaching staff found on page' : `HTTP ${r.status}`) };
+    }
+    // A failed re-read keeps the earlier good staff reading (marked stale) rather than erasing it.
+    out.coaches = best.ok || !out.coaches?.ok ? { ...best, read_at: at() } : { ...out.coaches, refresh_failed: best.reason };
+  }
+  if (PARTS.has('roster')) {
+    let best = null;
+    for (const suffix of ['/roster', '/roster?view=2', '/roster/season/current']) {
+      const r = await polite(`${base}${suffix}`);
+      const parsed = r.html ? parseRoster(r.html) : { ok: false, reason: r.err || `HTTP ${r.status}` };
+      best = { url: r.url, status: r.status, ...parsed, read_at: at() };
+      if (parsed.ok) break;
+    }
+    out.roster = best;
+  }
+  if (PARTS.has('games')) {
+    out.games = out.games || {};
+    const yy = (y) => String((y + 1) % 100).padStart(2, '0');
+    const pats = (y) => [`${base}/schedule/${y}?grid=true`, `${base}/schedule/${y}`, `${base}/schedule/season/${y}/`, `${base}/schedule/${y}-${yy(y)}?grid=true`, `${base}/schedule/season/${y}-${yy(y)}/`];
+    for (const y of GAME_YEARS) {
+      const order = out.game_pattern !== undefined ? [out.game_pattern, 0, 1, 2, 3, 4].filter((v, i, a) => a.indexOf(v) === i) : [0, 1, 2, 3, 4];
+      let res = null;
+      for (const i of order) {
+        const r = await polite(pats(y)[i]);
+        const parsed = r.html ? parseGames(r.html, y) : { ok: false, reason: r.err || `HTTP ${r.status}` };
+        res = { url: r.url, status: r.status, ...parsed, read_at: at() };
+        if (parsed.ok) { out.game_pattern = i; break; }
+      }
+      out.games[y] = res;
+    }
+  }
+  if (PARTS.has('links')) {
+    let link = findAcademicsLink(home.html, home.url);
+    if (!link && p.athletics_website) { const f = await polite(p.athletics_website); if (f.html) link = findAcademicsLink(f.html, f.url); }
+    out.academics_url = link || '';
   }
   return save();
 }
